@@ -1,0 +1,520 @@
+// Paper Samurai: the village. One stage: a Meiji-era village in autumn, built in the papercraft pop-up style.
+//
+// PAPER SPEC (SKILL.md section 3)
+// BRIEF    a samurai game, one stage, starting in a village in the Meiji era (1868-1912), male samurai hero. Autumn,
+//          late afternoon; calm, lived-in, the old world meeting the new (a rickshaw, a telegraph pole).
+// SUBJECT  a riverside village street of machiya townhouses, a plaster storehouse, a small shrine behind a vermilion
+//          torii, harvested paddies with drying racks. The eye goes to the samurai on the street, then the bridge.
+// STOCK    cardstock throughout, quiet fibre; kraft backs.
+// PALETTE  ground packed earth #d3c7a2 (washes #bdb68c / #d8c79c), street #ece0c0; lead family dark clay-tile slate
+//          #59616b with cedar #7b4f31 and plaster #ece4d0; accents indigo #2d4a72 (noren, the hero), vermilion
+//          #c8462f (torii, lanterns), persimmon #e8892e; greens muted pine #4f6e45, bamboo #7d9a4e; straw #d8b45c;
+//          water #6f9e98 / #477a76; ink #2a1d14; shadow leak warm umber #9a5a2c; lit panes #ffc45a.
+// LIGHT    the harness day key from the upper left (warm), frontal fill ~1/4; dusk and night via ?mood= with the
+//          lanterns and house panes lit.
+// LENS     harness default: fov 26, pitch 47, sharp band on the street, big blurred trees across the bottom edge.
+// FORMAT   16:9 authored; ?aspect=9:16 for a vertical frame.
+// GROUND   packed earth with washes; a pale torn street (the leading line), a stream crossing it once (the bridge),
+//          stubble paddies with furrows and one flooded paddy, stepping stones to the shrine.
+// LAYOUT   street bottom right -> top left; stream bottom left -> top right; they cross at the bridge in the middle.
+//          Townhouses line the street, the shrine sits right of it, paddies far right; the hero starts lower right.
+// TYPES    box folds (machiya, storehouse, shrine), slotted crosses (pines, maples, persimmons, lanterns, telegraph
+//          pole), cards (torii, rickshaw, racks, barrels, fences, villagers, cat), layered hills, built bridge.
+// MOTION   harness hinges; sway on foliage; villagers and the cat wander.
+// LIFE     falling maple leaves, red dragonflies over the paddies, crows crossing, cloud shadows, a cat, villagers.
+// SOUND    harness paper flaps and steps.
+// BANNED   the countryside example's palette, river formula, cottages and critters; anything glossy; Edo clichés with
+//          no Meiji sign.
+import * as P2 from 'papercraft/lib/paperkit-2d.js';
+import { makeCard, boxFold } from 'papercraft/lib/paperkit-3d.js';
+import { bridge } from 'papercraft/examples/built-ground.js';
+import { createLife } from 'papercraft/lib/paper-life.js';
+import { createHarness } from './harness.js';
+
+const { shade, mix, rgba, drawnPiece, fillLeaf, fillLimb } = P2;
+const D = P2.draw2;
+
+// ---- 1. palette --------------------------------------------------------------------------------------------------
+const C = {
+  ground: '#d3c7a2', wash: '#bdb68c', washWarm: '#d8c79c', street: '#ece0c0',
+  paddy: '#d4b768', water: '#6f9e98', waterDeep: '#477a76', foam: '#eef0e2',
+  tile: '#59616b', cedar: '#7b4f31', cedarDark: '#55361f', plaster: '#ece4d0', indigo: '#2d4a72', vermilion: '#c8462f',
+  stone: '#a9a291', pine: '#4f6e45', bamboo: '#7d9a4e', maple: '#c9452c', persimmon: '#e8892e', olive: '#6b7a3a',
+  straw: '#d8b45c', ink: '#2a1d14', paper: '#f2e6c8', pane: '#ffc45a', moss: '#8f9a52',
+};
+
+// the leading lines: the street (bottom right -> top left) and the stream (bottom left -> top right), crossing once
+const streetX = (z) => 2 + z * 0.55 + Math.sin(z * 0.13 + 1) * 2.6 + Math.sin(z * 0.21 + 0.4) * 2.4;
+const streamX = (z) => -24 - z * 0.75 + Math.sin(z * 0.15) * 3 + Math.sin(z * 0.27 + 1.3) * 1.2;
+const HERO_AT = [streetX(3) + 0.3, 3];
+
+const H = createHarness({ ground: C.ground, view: { pitch: 47, dist: 66, target: [2, 1.5, -6] }, bounds: { x0: -64, x1: 64, z0: -62, z1: 38 },
+  play: true, walkArea: { x0: -20, x1: 24, z0: -26, z1: 8 }, camBox: { x0: -1, x1: 5, z0: -8, z1: -4 }, subject: HERO_AT,
+  light: { leak: '#9a5a2c' } });
+const { walk, flags } = H;
+
+// ---- 2. the printed ground -----------------------------------------------------------------------------------------
+const PADDIES = [[24, -22, 11, 7, 0.15, false], [26, -10, 10, 6, -0.1, true], [13, -34, 12, 6, 0.1, false]];   // x, z, w, d, angle, flooded
+const SHRINE = { x: 18, z: -2 };
+H.printGround(({ g, ppu, X, Z, rnd, washes, torn, band, ribbon, drifts }) => {
+  washes([C.wash, C.wash, C.washWarm, C.washWarm, '#c9bf95']);
+  // paddies: torn straw-coloured paper with stubble rows; one still flooded, the sky's pale teal in it
+  for (const [px, pz, w, d, a, wet] of PADDIES) {
+    const ca = Math.cos(a), sa = Math.sin(a), at = ([u, v]) => [px + u * ca - v * sa, pz + u * sa + v * ca];
+    torn([[-w / 2, -d / 2], [w / 2, -d / 2], [w / 2, d / 2], [-w / 2, d / 2]].map(at), '#e6dcb8');                       // the raised bund
+    torn([[-w / 2 + 0.5, -d / 2 + 0.5], [w / 2 - 0.5, -d / 2 + 0.5], [w / 2 - 0.5, d / 2 - 0.5], [-w / 2 + 0.5, d / 2 - 0.5]].map(at), wet ? mix(C.water, '#d8e2d6', 0.35) : rgba(C.paddy, 0.85));
+    g.save(); g.translate(X(px), Z(pz)); g.rotate(a);
+    for (let k = -d / 2 + 1; k < d / 2 - 0.7; k += 0.7) for (let u = -w / 2 + 1; u < w / 2 - 1; u += 0.55 + rnd() * 0.2) {
+      g.fillStyle = wet ? rgba('#f2f1e4', 0.7) : rgba(shade(C.paddy, -0.35), 0.6);
+      g.beginPath(); g.ellipse(u * ppu, (k + (rnd() - 0.5) * 0.12) * ppu, 0.12 * ppu, (wet ? 0.04 : 0.08) * ppu, 0, 0, 7); g.fill();
+    }
+    g.restore();
+  }
+  // the stream: a pale torn bank, the water, a deeper channel, light-ink ripples
+  torn(band(streamX, (z) => 3.0 + Math.sin(z * 0.37) * 0.2), '#ece3c8');
+  torn(band(streamX, (z) => 2.4 + Math.sin(z * 0.29 + 1) * 0.2), C.water, 'rgba(250,244,228,0.4)');
+  ribbon(streamX, 2.0, rgba(C.waterDeep, 0.55), undefined, undefined, 0.35);
+  for (let k = 0, n = Math.round(2.4 * (H.bounds.z1 - H.bounds.z0)); k < n; k++) {
+    const z = H.bounds.z0 + rnd() * (H.bounds.z1 - H.bounds.z0), x = streamX(z) + (rnd() - 0.5) * 3.4, l = (0.5 + rnd() * 1.0) * ppu;
+    g.strokeStyle = k % 3 ? rgba(C.foam, 0.85) : rgba(C.waterDeep, 0.7); g.lineWidth = 0.11 * ppu;
+    g.beginPath(); g.moveTo(X(x) - l / 2, Z(z)); g.quadraticCurveTo(X(x), Z(z) - 0.1 * ppu, X(x) + l / 2, Z(z)); g.stroke();
+  }
+  // the street: packed pale earth, a darker fringe, cart ruts and grit
+  torn(band(streetX, (z) => 1.6 + Math.sin(z * 0.45) * 0.15), C.street);
+  for (const sd of [-1, 1]) ribbon((z) => streetX(z) + sd * 1.82, 0.32, rgba(shade(C.ground, -0.18), 0.3), undefined, undefined, 0.15);
+  for (const sd of [-0.55, 0.55]) ribbon((z) => streetX(z) + sd, 0.16, rgba(shade(C.street, -0.22), 0.35), undefined, undefined, 0.08);
+  for (let k = 0, n = Math.round(22 * (H.bounds.z1 - H.bounds.z0)); k < n; k++) {
+    const z = H.bounds.z0 + rnd() * (H.bounds.z1 - H.bounds.z0), x = streetX(z) + (rnd() - 0.5) * 2.8, r = (0.05 + rnd() * 0.06) * ppu;
+    g.fillStyle = rnd() < 0.6 ? rgba(shade(C.street, -0.3), 0.5) : rgba('#fff8e6', 0.7);
+    g.beginPath(); g.ellipse(X(x), Z(z), r * 1.3, r, rnd() * 3, 0, 7); g.fill();
+  }
+  // stepping stones from the street to the shrine
+  for (let t = 0.08; t < 0.92; t += 0.11) {
+    const x0 = streetX(SHRINE.z + 3) + 1.6, x = x0 + (SHRINE.x - 2.6 - x0) * t, z = SHRINE.z + 3 - 1.4 * t + Math.sin(t * 6) * 0.4, r = (0.42 + rnd() * 0.12) * ppu;
+    g.fillStyle = shade(C.stone, 0.12); g.beginPath(); g.ellipse(X(x), Z(z), r * 1.2, r, rnd(), 0, 7); g.fill();
+    g.strokeStyle = rgba(shade(C.stone, -0.4), 0.45); g.lineWidth = 0.05 * ppu; g.stroke();
+  }
+  drifts((x, y) => {   // grass ticks and fallen maple leaves gathered in drifts
+    if (rnd() < 0.8) { g.strokeStyle = rgba(rnd() < 0.5 ? '#7c8150' : '#9a9a5e', 0.7); g.lineWidth = 1.4; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (rnd() - 0.5) * 3, y - 4 - rnd() * 5); g.stroke(); }
+    else { g.fillStyle = rnd() < 0.5 ? C.maple : C.persimmon; g.beginPath(); g.ellipse(x, y, 2.4, 1.4, rnd() * 3, 0, 7); g.fill(); }
+  });
+});
+
+// ---- 3. prints ---------------------------------------------------------------------------------------------------
+let rnd = P2.rng(311);
+const between = (a, b) => a + rnd() * (b - a);
+const plain = (c, felt = 0.8) => (P) => { P.gradient(shade(c, 0.1), shade(c, -0.1), 0.5); P.felt(felt); P.innerShade(shade(c, -0.55), { alpha: 0.28, blurPx: 8 }); };
+// wooden planks, every plank its own layer
+const planks = (c, n, vertical = false) => (P) => {
+  const { box, U } = P; P.gradient(shade(c, 0.1), shade(c, -0.12), 0.5); P.felt(0.9);
+  P.layer((g) => { for (let i = 0; i < n; i++) { const f0 = i / n, f1 = (i + 1) / n; g.fillStyle = i % 2 ? shade(c, -0.07) : shade(c, 0.06);
+    if (vertical) g.fillRect(box.x0 + box.w * f0 + box.w * 0.008, box.y0 - 1, box.w * (f1 - f0) - box.w * 0.016, box.h + 2);
+    else g.fillRect(box.x0 - 1, box.y0 + box.h * f0 + box.h * 0.008, box.w + 2, box.h * (f1 - f0) - box.h * 0.016); } }, c, { lip: 0.7, depth: 0.75 });
+  P.marks('tick', { color: shade(c, -0.4), alpha: 0.3, size: 0.04, angle: vertical ? 0 : 1.4, density: 0.4 });
+  P.innerShade(shade(c, -0.6), { alpha: 0.3, blurPx: 6 });
+  void U;
+};
+// clay roof tiles (kawara): rows laid from the eave up, each row a cut layer of rounded tile ridges in three tones
+const kawara = (P) => {
+  const { box } = P, c = C.tile, rows = 6, rh = box.h / rows, tones = [c, shade(c, -0.12), shade(c, 0.1)];
+  P.gradient(shade(c, 0.08), shade(c, -0.12), 0); P.felt(0.5);
+  for (let k = 0; k < rows; k++) {
+    const y = box.y0 + k * rh, tw = rh * 0.62, n = Math.ceil(box.w / tw) + 1;
+    P.layer((g) => { for (let i = -1; i < n; i++) { g.fillStyle = tones[(i + k * 2 + 3) % 3]; D.rect(g, box.x0 + i * tw + tw * 0.08, y, tw * 0.84, rh * 1.18, tw * 0.4); } }, c, { lip: 0.6, shade: 0.4, depth: 0.7 });
+  }
+  P.layer((g) => g.fillRect(box.x0 - 1, box.y0 - 1, box.w + 2, rh * 0.5), shade(c, -0.3), { rim: 0.6, lip: 0.5 });   // the eave's end tiles
+  P.innerShade(shade(c, -0.6), { alpha: 0.25, blurPx: 8 });
+};
+// a hanging paper lantern printed on a wall (lit by the mood)
+const wallLantern = (P, x, y, s) => {
+  P.layer((g) => { g.fillStyle = C.paper; D.ell(g, x, y, s * 0.45, s * 0.6); g.fillStyle = C.vermilion; g.fillRect(x - s * 0.38, y - s * 0.58, s * 0.76, s * 0.14); g.fillRect(x - s * 0.38, y + s * 0.44, s * 0.76, s * 0.14); }, C.paper, { lip: 0.6, depth: 0.6 });
+  P.glow((gc) => { gc.beginPath(); gc.ellipse(x, y, s * 0.36, s * 0.42, 0, 0, 7); gc.fill(); });
+};
+// machiya front: a cedar ground floor with a slatted lattice (koshi) and an indigo shop curtain (noren) at the door,
+// a plaster upper band crossed by a dark beam, a lit lantern by the door
+const machiyaFront = (curtain = C.indigo) => (P) => {
+  const { box } = P, h = box.h, w = box.w;
+  P.gradient(shade(C.cedar, 0.08), shade(C.cedar, -0.1), 0.4); P.felt(0.8);
+  P.layer((g) => g.fillRect(box.x0 - 1, box.y0 + h * 0.62, w + 2, h), C.plaster, { lip: 0.8, rim: 0.4, depth: 0.8 });              // plaster upper band
+  P.layer((g) => { g.fillRect(box.x0 - 1, box.y0 + h * 0.6, w + 2, h * 0.07); g.fillRect(box.x0 - 1, box.y1 - h * 0.06, w + 2, h * 0.07); }, C.cedarDark, { lip: 0.7, depth: 0.7 });   // beams
+  P.layer((g) => { for (const fx of [0.18, 0.82]) { g.fillRect(box.x0 + w * fx - w * 0.07, box.y0 + h * 0.72, w * 0.14, h * 0.14); } }, C.cedarDark, { lip: 0.5, depth: 0.6 });   // mushiko windows
+  P.draw((g) => { g.fillStyle = rgba(C.ink, 0.65); for (const fx of [0.18, 0.82]) for (let k = 0; k < 4; k++) g.fillRect(box.x0 + w * fx - w * 0.06 + k * w * 0.035, box.y0 + h * 0.73, w * 0.012, h * 0.12); });
+  const lx0 = box.x0 + w * 0.08, lx1 = box.x0 + w * 0.5;                                                                           // the lattice (koshi)
+  P.layer((g) => { const n = 9; for (let i = 0; i <= n; i++) g.fillRect(lx0 + (lx1 - lx0) * i / n - w * 0.009, box.y0 + h * 0.1, w * 0.018, h * 0.42); g.fillRect(lx0 - w * 0.01, box.y0 + h * 0.5, lx1 - lx0 + w * 0.02, h * 0.035); }, shade(C.cedar, -0.28), { lip: 0.6, depth: 0.55 });
+  const dx0 = box.x0 + w * 0.6, dx1 = box.x0 + w * 0.9;                                                                             // the doorway and its curtain
+  P.layer((g) => g.fillRect(dx0, box.y0 - 1, dx1 - dx0, h * 0.55), shade(C.cedar, -0.45), { lip: 0, shadow: 0.6, depth: 0.6 });
+  P.layer((g) => { const n = 3, pw = (dx1 - dx0) / n; for (let i = 0; i < n; i++) g.fillRect(dx0 + i * pw + pw * 0.04, box.y0 + h * 0.3, pw * 0.92, h * 0.27); }, curtain, { lip: 0.7, depth: 0.7 });
+  P.draw((g) => { g.strokeStyle = rgba('#f2ead8', 0.9); g.lineWidth = h * 0.018; g.beginPath(); g.arc((dx0 + dx1) / 2, box.y0 + h * 0.44, h * 0.065, 0, 7); g.stroke(); g.beginPath(); g.moveTo((dx0 + dx1) / 2, box.y0 + h * 0.39); g.lineTo((dx0 + dx1) / 2, box.y0 + h * 0.49); g.stroke(); });   // a shop crest
+  wallLantern(P, box.x0 + w * 0.55, box.y0 + h * 0.46, h * 0.13);
+  P.innerShade(shade(C.cedar, -0.6), { alpha: 0.3, blurPx: 10 });
+};
+const machiyaGable = (P) => {
+  const { box } = P, h = box.h, w = box.w;
+  P.gradient(shade(C.plaster, 0.04), shade(C.plaster, -0.08), 0.4); P.felt(0.7);
+  P.layer((g) => g.fillRect(box.x0 - 1, box.y0 - 1, w + 2, h * 0.42), C.cedar, { lip: 0.7, depth: 0.8 });
+  P.layer((g) => { g.fillRect(box.x0 - 1, box.y0 + h * 0.4, w + 2, h * 0.05); for (const fx of [0.33, 0.66]) g.fillRect(box.x0 + w * fx - w * 0.03, box.y0 + h * 0.42, w * 0.06, h * 0.5); }, C.cedarDark, { lip: 0.6, depth: 0.65 });
+  P.marks('dot', { color: shade(C.plaster, -0.25), alpha: 0.35, size: 0.03, density: 0.3 });
+  P.innerShade(shade(C.plaster, -0.6), { alpha: 0.25, blurPx: 10 });
+};
+// the storehouse (kura): white plaster, a lower band of grey tiles with a raised white grid (namako), a barred window
+const kuraFront = (P) => {
+  const { box } = P, h = box.h, w = box.w;
+  P.gradient('#f4eee0', shade(C.plaster, -0.08), 0.4); P.felt(0.6);
+  const top = box.y0 + h * 0.38, s = h * 0.13;
+  P.layer((g) => g.fillRect(box.x0 - 1, box.y0 - 1, w + 2, top - box.y0 + 1), '#6c737a', { lip: 0.6, rim: 0.5, depth: 0.8 });
+  P.layer((g) => { g.lineWidth = s * 0.16; for (let k = -12; k < 24; k++) { const x = box.x0 + k * s; g.beginPath(); g.moveTo(x, box.y0); g.lineTo(x + (top - box.y0), top); g.stroke(); g.beginPath(); g.moveTo(x + (top - box.y0), box.y0); g.lineTo(x, top); g.stroke(); } g.fillRect(box.x0 - 1, top - h * 0.03, w + 2, h * 0.05); }, '#f2ede0', { lip: 0.5, shade: 0.4, depth: 0.55 });
+  P.layer((g) => g.fillRect(box.x0 + w * 0.36, box.y0 + h * 0.6, w * 0.28, h * 0.22), '#3e3a36', { lip: 0.6, rim: 0.6, depth: 0.7 });
+  P.draw((g) => { g.fillStyle = rgba('#b8b2a4', 0.95); for (let k = 1; k < 4; k++) g.fillRect(box.x0 + w * (0.36 + 0.07 * k) - w * 0.008, box.y0 + h * 0.6, w * 0.016, h * 0.22); });
+  P.innerShade('#5a5448', { alpha: 0.28, blurPx: 10 });
+};
+// trees: a crown on a trunk (persimmon, maple), each with its own leaves and accents
+const broadleaf = ({ crown, leaves, fruit = null }) => (P) => {
+  const { box, r } = P, cx = (box.x0 + box.x1) / 2, cy0 = box.y0 + box.h * 0.3, rx = box.w / 2, ry = (box.y1 - cy0) / 2, cy = cy0 + ry, T = box.w * 0.13;
+  P.gradient(shade(crown, 0.12), shade(crown, -0.12), 0.6); P.felt(1);
+  const tips = [];
+  P.layer((g) => {
+    const sx = cx + (r() - 0.5) * T * 0.3, sy = cy0 + ry * 0.3;
+    fillLimb(g, cx, box.y0 - box.h * 0.03, cx, (box.y0 + sy) / 2, sx, sy, T, T * 0.5);
+    for (let i = 0; i < 6; i++) { const a = (i / 5 - 0.5) * 2.3 + (r() - 0.5) * 0.2, ex = sx + Math.sin(a) * rx * 0.78, ey = sy + Math.cos(a) * (cy + ry * 0.62 - sy) * 0.8;
+      fillLimb(g, sx, sy, sx + (ex - sx) * 0.3, sy + (ey - sy) * 0.72, ex, ey, T * 0.36, T * 0.1); tips.push([ex, ey]); }
+  }, '#5a3a24', { lip: 0.8 });
+  const L = box.w * 0.15, pts = [...tips.map(([x, y]) => [x, y, r() * 6])];
+  for (let guard = 0; pts.length < 22 && guard < 600; guard++) { const a = r() * 6.28, rr = Math.sqrt(r()) * 0.85, x = cx + Math.cos(a) * rx * rr, y = cy + Math.sin(a) * ry * rr; if (pts.every(([px, py]) => Math.hypot(px - x, py - y) > L * 0.85)) pts.push([x, y, r() * 6]); }
+  P.layer((g) => pts.forEach(([x, y, a], i) => { g.fillStyle = leaves[i % leaves.length]; fillLeaf(g, x, y, L * (0.85 + r() * 0.3), a); }), leaves[0], { lip: 0.7, depth: 0.8 });
+  if (fruit) P.layer((g) => { for (let i = 0; i < 9; i++) { const [x, y] = pts[(i * 7 + 3) % pts.length]; g.fillStyle = fruit; D.ell(g, x + L * 0.3, y - L * 0.2, L * 0.24, L * 0.21); } }, fruit, { lip: 0.8, depth: 0.7 });
+  P.innerShade(shade(crown, -0.65), { alpha: 0.3, blurPx: 12 });
+};
+const crownOutline = (w, h) => P2.roughen(P2.shape.radial(rnd, { cx: 0, cy: h - (h * 0.66) / 2, rx: w / 2, ry: (h * 0.66) / 2, lobes: 7 + Math.floor(rnd() * 3), depth: 0.15, wobble: 0.05, stalk: { w: w * 0.13, base: 0 } }), rnd);
+
+// ---- 4. the kinds of piece (each returns [outline, print]) ---------------------------------------------------------
+const K = {
+  persimmon: () => { const h = between(7, 8.5), w = h * 0.78; return [crownOutline(w, h), broadleaf({ crown: C.olive, leaves: [shade(C.olive, -0.25), '#a7a24a', shade(C.olive, -0.4)], fruit: C.persimmon })]; },
+  maple: () => { const h = between(6.5, 8), w = h * 0.82; return [crownOutline(w, h), broadleaf({ crown: C.maple, leaves: ['#e8a33a', shade(C.maple, -0.3), '#f0c45a'] })]; },
+  // a cloud-pruned black pine: a leaning trunk and three or four needle pads
+  pine: () => { const s = between(0.95, 1.15), lean = rnd() < 0.5 ? -1 : 1; return drawnPiece((g, ink) => {
+    const pads = [[-lean * 1.6, 3.0, 2.8], [lean * 1.2, 4.4, 3.2], [lean * 0.3, 5.7, 2.4]].map(([x, y, w]) => [x * s, y * s, w * s]);
+    g.fillStyle = ink('#5a3a26');
+    fillLimb(g, 0, 0.0, lean * 0.2 * s, 2.6 * s, lean * 0.5 * s, 5.4 * s, 0.75 * s, 0.25 * s);
+    for (const [x, y] of pads) fillLimb(g, lean * 0.25 * s, y - 0.9 * s, (x + lean * 0.25 * s) / 2, y - 0.3 * s, x, y - 0.1 * s, 0.28 * s, 0.14 * s);
+    for (const [x, y, w] of pads) {
+      g.fillStyle = ink(C.pine); D.rect(g, x - w / 2, y - 0.25 * s, w, 0.4 * s, 0.2 * s); D.ell(g, x - w * 0.25, y + 0.15 * s, w * 0.3, 0.45 * s); D.ell(g, x + w * 0.22, y + 0.12 * s, w * 0.28, 0.42 * s); D.ell(g, x, y + 0.35 * s, w * 0.26, 0.42 * s);
+      g.fillStyle = ink(shade(C.pine, 0.22)); D.ell(g, x - w * 0.15, y + 0.45 * s, w * 0.22, 0.2 * s); D.ell(g, x + w * 0.2, y + 0.3 * s, w * 0.16, 0.16 * s);
+    }
+    g.fillStyle = ink('#c9d08a', 'print'); for (const [x, y, w] of pads) for (let k = 0; k < 9; k++) D.ell(g, x + (k / 8 - 0.5) * w * 0.8, y + (k % 2 ? 0.05 : 0.25) * s, 0.1 * s, 0.025 * s, 0.25);
+  }, { w: 7.6 * s, h: 7.0 * s, name: 'pine' }); },
+  bamboo: () => drawnPiece((g, ink) => {
+    for (let i = 0; i < 5; i++) { const x = (i - 2) * 0.55 + (rnd() - 0.5) * 0.15, h = 6 + rnd() * 2.5; g.fillStyle = ink(i % 2 ? C.bamboo : shade(C.bamboo, -0.12)); D.rect(g, x - 0.14, 0, 0.28, h, 0.1);
+      g.fillStyle = ink(shade(C.bamboo, -0.35), 'print'); for (let y = 0.9; y < h - 0.3; y += 0.9) D.rect(g, x - 0.15, y, 0.3, 0.05);
+      g.fillStyle = ink(i % 2 ? '#a3b25e' : '#6f8a3e'); for (let k = 0; k < 4; k++) { const y = h - 0.3 - k * 0.8, sd = k % 2 ? 1 : -1; fillLeaf(g, x, y, 1.1, Math.PI / 2 - sd * 1.0, 0.22); fillLeaf(g, x, y - 0.2, 0.9, Math.PI / 2 - sd * 1.4, 0.22); } }
+  }, { w: 4.4, h: 9.2, name: 'bamboo' }),
+  // the shrine gate: vermilion posts and tie beam, a black top rail with upturned ends, a cream name plaque
+  torii: () => drawnPiece((g, ink) => {
+    g.fillStyle = ink(C.ink); D.rect(g, -1.7, 0, 0.5, 0.35); D.rect(g, 1.2, 0, 0.5, 0.35);
+    g.fillStyle = ink(C.vermilion); D.rect(g, -1.62, 0.3, 0.34, 4.1); D.rect(g, 1.28, 0.3, 0.34, 4.1); D.rect(g, -2.2, 3.15, 4.4, 0.3);
+    D.rect(g, -2.45, 4.15, 4.9, 0.32); g.fillStyle = ink(C.ink); D.poly(g, [[-2.9, 4.75], [-2.4, 4.45], [2.4, 4.45], [2.9, 4.75], [2.6, 4.85], [-2.6, 4.85]]);
+    g.fillStyle = ink(C.vermilion); D.rect(g, -0.18, 3.4, 0.36, 0.8); g.fillStyle = ink(C.paper); D.rect(g, -0.28, 3.55, 0.56, 0.5, 0.04);
+  }, { w: 6.0, h: 5.0, name: 'torii' }),
+  // a stone lantern (toro): base, shaft, fire box with a lit window, roof with a knob
+  toro: () => { const [pts, paint] = drawnPiece((g, ink) => {
+    const s = C.stone; g.fillStyle = ink(shade(s, -0.1)); D.rect(g, -0.6, 0, 1.2, 0.3, 0.06); g.fillStyle = ink(s); D.rect(g, -0.22, 0.28, 0.44, 1.2); D.rect(g, -0.55, 1.45, 1.1, 0.22, 0.05);
+    g.fillStyle = ink(shade(s, 0.08)); D.rect(g, -0.42, 1.65, 0.84, 0.62); g.fillStyle = ink(shade(s, -0.15)); D.poly(g, [[-0.85, 2.25], [0.85, 2.25], [0.35, 2.7], [-0.35, 2.7]]); D.ell(g, 0, 2.78, 0.16, 0.14);
+    g.fillStyle = ink('#3a2a1a', 'print'); D.rect(g, -0.2, 1.78, 0.4, 0.36, 0.05);
+  }, { w: 1.9, h: 3.0, name: 'toro' }); return [pts, (P) => { paint(P); P.glow((gc) => gc.fillRect(-0.17, 1.8, 0.34, 0.32)); P.draw((g) => { g.fillStyle = rgba(C.pane, 0.95); g.fillRect(-0.15, 1.82, 0.3, 0.28); }); }]; },
+  // a paper lantern on a post by the street (chochin)
+  lantern: () => { const [pts, paint] = drawnPiece((g, ink) => {
+    g.fillStyle = ink(C.cedarDark); D.rect(g, -0.08, 0, 0.16, 2.6); D.rect(g, -0.4, 0, 0.8, 0.14); D.rect(g, -0.32, 3.45, 0.64, 0.12);
+    g.fillStyle = ink(C.paper); D.ell(g, 0, 3.0, 0.42, 0.55); g.fillStyle = ink(C.vermilion); D.rect(g, -0.32, 2.45, 0.64, 0.12); D.rect(g, -0.32, 3.42, 0.64, 0.08);
+    g.fillStyle = ink(C.vermilion, 'print'); D.ell(g, 0, 3.0, 0.16, 0.16);
+  }, { w: 1.0, h: 3.7, name: 'lantern' }); return [pts, (P) => { paint(P); P.glow((gc) => { gc.beginPath(); gc.ellipse(0, 3.0, 0.36, 0.46, 0, 0, 7); gc.fill(); }); }]; },
+  // the new era: a telegraph pole with a cross-arm and white insulators
+  telegraph: () => drawnPiece((g, ink) => {
+    g.fillStyle = ink('#6a4a32'); D.rect(g, -0.15, 0, 0.3, 8.2, 0.08); D.rect(g, -1.25, 7.2, 2.5, 0.22, 0.05); D.rect(g, -0.9, 6.5, 1.8, 0.18, 0.05);
+    g.fillStyle = ink('#f2eee4'); for (const x of [-1.05, -0.45, 0.45, 1.05]) D.ell(g, x, 7.55, 0.1, 0.14); for (const x of [-0.7, 0.7]) D.ell(g, x, 6.8, 0.09, 0.12);
+  }, { w: 2.8, h: 8.4, name: 'telegraph pole' }),
+  // a rickshaw (jinrikisha): a big spoked wheel, a black hood, a red seat, long shafts down to the ground
+  rickshaw: () => drawnPiece((g, ink) => {
+    g.fillStyle = ink('#3a2c22'); D.poly(g, [[0.3, 1.0], [2.5, 0.1], [2.6, 0.22], [0.4, 1.15]]);
+    g.fillStyle = ink('#2a2420'); D.ell(g, -0.2, 1.1, 1.1, 1.1); g.fillStyle = ink('#8a6a48'); D.ell(g, -0.2, 1.1, 0.95, 0.95);
+    g.fillStyle = ink('#2a2420', 'print'); for (let k = 0; k < 8; k++) { const a = k * Math.PI / 8; D.poly(g, [[-0.2 + Math.cos(a) * 0.9, 1.1 + Math.sin(a) * 0.9], [-0.2 + Math.cos(a) * 0.9 + 0.04, 1.1 + Math.sin(a) * 0.9 + 0.04], [-0.2 - Math.cos(a) * 0.9 + 0.04, 1.1 - Math.sin(a) * 0.9 + 0.04], [-0.2 - Math.cos(a) * 0.9, 1.1 - Math.sin(a) * 0.9]]); }
+    g.fillStyle = ink('#9c2f22'); D.rect(g, -0.7, 1.7, 1.2, 0.5, 0.08); g.fillStyle = ink('#1e1a18'); D.poly(g, [[-0.85, 1.9], [-0.95, 3.0], [-0.3, 3.3], [0.25, 2.9], [-0.2, 2.6], [-0.4, 1.9]]);
+  }, { w: 5.6, h: 3.6, name: 'rickshaw' }),
+  // a rice-drying rack (hazakake): X legs, a pole, sheaves hung over it
+  rack: () => drawnPiece((g, ink) => {
+    g.fillStyle = ink('#6a4a32'); for (const x of [-2.2, 2.2]) { D.poly(g, [[x - 0.5, 0], [x - 0.3, 0], [x + 0.35, 2.4], [x + 0.15, 2.45]]); D.poly(g, [[x + 0.3, 0], [x + 0.5, 0], [x - 0.15, 2.45], [x - 0.35, 2.4]]); } D.rect(g, -2.6, 2.0, 5.2, 0.16);
+    for (let i = 0; i < 9; i++) { const x = -1.9 + i * 0.48; g.fillStyle = ink(i % 2 ? C.straw : shade(C.straw, -0.12)); D.rect(g, x - 0.2, 0.9, 0.4, 1.35, 0.12); }
+    g.fillStyle = ink(shade(C.straw, -0.45), 'print'); for (let i = 0; i < 9; i++) D.rect(g, -1.9 + i * 0.48 - 0.21, 1.75, 0.42, 0.06);
+  }, { w: 5.6, h: 2.7, name: 'rack' }),
+  // sake barrels (taru): cream staves, red crest band, dark rope bands, a stack of three
+  barrels: () => drawnPiece((g, ink) => {
+    for (const [x, y] of [[-0.55, 0], [0.55, 0], [0, 1.05]]) { g.fillStyle = ink('#eadfc6'); D.rect(g, x - 0.5, y, 1.0, 1.05, 0.12); g.fillStyle = ink(C.vermilion); D.rect(g, x - 0.5, y + 0.38, 1.0, 0.3); g.fillStyle = ink('#3a2a1e', 'print'); D.rect(g, x - 0.5, y + 0.1, 1.0, 0.05); D.rect(g, x - 0.5, y + 0.9, 1.0, 0.05); g.fillStyle = ink('#f2ead8', 'print'); D.ell(g, x, y + 0.53, 0.1, 0.1); }
+  }, { w: 2.3, h: 2.2, name: 'barrels' }),
+  well: () => drawnPiece((g, ink) => {
+    g.fillStyle = ink(C.stone); D.rect(g, -0.75, 0, 1.5, 0.75, 0.1); g.fillStyle = ink(C.cedarDark); D.rect(g, -0.68, 0.6, 0.12, 1.3); D.rect(g, 0.56, 0.6, 0.12, 1.3);
+    g.fillStyle = ink(C.tile); D.poly(g, [[-1.0, 1.85], [1.0, 1.85], [0.6, 2.25], [-0.6, 2.25]]); g.fillStyle = ink('#9a6a44'); D.rect(g, -0.2, 0.7, 0.4, 0.35, 0.05);
+    g.fillStyle = ink(shade(C.stone, -0.4), 'print'); for (let k = 0; k < 3; k++) D.rect(g, -0.75, 0.2 + k * 0.2, 1.5, 0.03);
+  }, { w: 2.2, h: 2.4, name: 'well' }),
+  fence: () => drawnPiece((g, ink) => {
+    g.fillStyle = ink('#6a4a32'); D.rect(g, -2.5, 0, 0.2, 1.8); D.rect(g, 2.3, 0, 0.2, 1.8);
+    g.fillStyle = ink('#c9b06a'); D.rect(g, -2.4, 0.2, 4.8, 1.4, 0.05); g.fillStyle = ink(shade('#c9b06a', -0.25), 'print'); for (let k = 1; k < 8; k++) D.rect(g, -2.4, 0.2 + k * 0.175, 4.8, 0.03);
+    g.fillStyle = ink(C.ink, 'print'); for (const x of [-1.3, 0, 1.3]) D.rect(g, x - 0.04, 0.2, 0.08, 1.4);
+  }, { w: 5.2, h: 2.0, name: 'fence' }),
+  shrub: () => { const w = between(3.4, 4.6); return [P2.roughen(P2.shape.mound(rnd, { w, h: w * 0.55, lobes: 8, depth: 0.14 }), rnd), (P) => {
+    const { box, r } = P; P.gradient(shade('#5f7a45', 0.12), shade('#5f7a45', -0.14), 0.4); P.felt(1);
+    P.layer(P2.shape.mound(r, { w: box.w * 0.7, h: box.h * 0.6, lobes: 5, depth: 0.12 }), '#8a9a52', { rim: 0.7, lip: 0.8 });
+    P.layer((g) => { for (let i = 0; i < 14; i++) { g.beginPath(); g.arc(box.x0 + box.w * (0.15 + r() * 0.7), box.y0 + box.h * (0.25 + r() * 0.55), box.w * 0.025, 0, 7); g.fill(); } }, '#c23a26', { lip: 0.8, depth: 0.6 });   // nandina berries
+    P.innerShade('#2e3a1e', { alpha: 0.3, blurPx: 10 }); }]; },
+  rock: () => { const w = between(2.4, 3.6); return [P2.roughen(P2.shape.mound(rnd, { w, h: w * 0.6, lobes: 3, depth: 0.08 }), rnd), (P) => {
+    const { box, r } = P, c = C.stone; P.gradient(shade(c, 0.14), shade(c, -0.06), 0.6); P.felt(1.2);
+    P.layer([[box.x0 + box.w * 0.55, box.y1 + 1], [box.x1 + 1, box.y1 + 1], [box.x1 + 1, box.y0 - 1], [box.x0 + box.w * 0.7, box.y0 - 1]], shade(c, -0.22), { lip: 0, shadow: 0.4, shade: 0.3 });
+    P.layer(P2.shape.mound(r, { w: box.w * 0.6, h: box.h * 0.25, lobes: 5, depth: 0.2 }).map(([x, y]) => [x + box.x0 + box.w * 0.35, box.y1 - box.h * 0.22 + y]), C.moss, { rim: 0.6 });
+    P.innerShade(shade(c, -0.6), { alpha: 0.3, blurPx: 10 }); }]; },
+  // autumn ground cover: pampas grass (susuki) with silver plumes, cosmos, low grass tufts
+  susuki: () => drawnPiece((g, ink) => {
+    for (let i = 0; i < 7; i++) { const a = (i / 6 - 0.5) * 0.9, h = 2.4 + rnd() * 0.8; g.fillStyle = ink(i % 2 ? '#8a8a4a' : '#a29a5a'); fillLeaf(g, (i - 3) * 0.08, 0, h, Math.PI / 2 - a, 0.06);
+      if (i % 2 === 0) { g.fillStyle = ink('#efe6cf'); fillLeaf(g, (i - 3) * 0.08 + Math.sin(a) * h * 0.78, h * 0.78, 0.9, Math.PI / 2 - a * 1.6 + 0.3, 0.2); } }
+  }, { w: 5.0, h: 4.4, name: 'susuki' }),
+  cosmos: () => { const w = between(3, 4); return [P2.roughen(P2.shape.mound(rnd, { w, h: w * 0.45, lobes: 9, depth: 0.2 }), rnd), (P) => {
+    const { box, r } = P; P.gradient(shade('#6f8a4a', 0.1), shade('#6f8a4a', -0.14), 0.4); P.felt(1);
+    P.layer((g) => { for (let i = 0; i < 10; i++) { const x = box.x0 + box.w * (0.12 + r() * 0.76), y = box.y0 + box.h * (0.4 + r() * 0.45), rad = box.h * 0.13; g.fillStyle = ['#e8a0b4', '#f4ece6', '#c8507a'][i % 3];
+      for (let k = 0; k < 8; k++) { const a = k / 8 * 6.283; g.beginPath(); g.ellipse(x + Math.cos(a) * rad * 0.55, y + Math.sin(a) * rad * 0.55, rad * 0.45, rad * 0.2, a, 0, 7); g.fill(); } } }, '#e8a0b4', { lip: 0.7, depth: 0.6 });
+    P.innerShade('#2e3a1e', { alpha: 0.28, blurPx: 10 }); }]; },
+  tuft: () => [P2.shape.mound(rnd, { w: 2.6, h: 1.6, lobes: 7, depth: 0.42 }), plain('#8a9050', 1)],
+  // villagers (extras: one card each)
+  woman: () => drawnPiece((g, ink) => {
+    g.fillStyle = ink('#3a2a22'); D.rect(g, -0.06, 1.9, 0.06, 1.4);
+    g.fillStyle = ink('#7a4a6a'); D.poly(g, [[-0.42, 0], [0.42, 0], [0.34, 1.5], [-0.34, 1.5]]); g.fillStyle = ink('#d9a33a'); D.rect(g, -0.36, 1.0, 0.72, 0.22);
+    g.fillStyle = ink('#f1d9b8'); D.ell(g, 0, 1.78, 0.26, 0.28); g.fillStyle = ink('#2a1d16'); D.ell(g, 0, 2.05, 0.24, 0.14); D.ell(g, 0, 2.17, 0.14, 0.1);
+    g.fillStyle = ink('#e0b04b'); D.poly(g, [[-1.0, 3.1], [0, 3.55], [1.0, 3.1], [0, 3.2]]); g.fillStyle = ink(shade('#e0b04b', -0.3), 'print'); for (let k = -3; k <= 3; k++) D.poly(g, [[0, 3.53], [k * 0.3 - 0.02, 3.17], [k * 0.3 + 0.02, 3.17]]);
+    g.fillStyle = ink(C.ink, 'print'); D.ell(g, -0.09, 1.8, 0.03, 0.035); D.ell(g, 0.09, 1.8, 0.03, 0.035);
+  }, { w: 2.2, h: 3.7, name: 'villager' }),
+  farmer: () => drawnPiece((g, ink) => {
+    g.fillStyle = ink('#3e4a5e'); D.rect(g, -0.3, 0, 0.22, 0.8); D.rect(g, 0.08, 0, 0.22, 0.8); g.fillStyle = ink('#4f6a8a'); D.poly(g, [[-0.4, 0.7], [0.4, 0.7], [0.36, 1.75], [-0.36, 1.75]]);
+    g.fillStyle = ink('#f2ead8'); D.rect(g, -0.4, 1.0, 0.8, 0.1); g.fillStyle = ink('#e8c9a6'); D.ell(g, 0, 1.98, 0.25, 0.27);
+    g.fillStyle = ink(C.straw); D.poly(g, [[-0.62, 2.12], [0, 2.55], [0.62, 2.12]]); g.fillStyle = ink(C.ink, 'print'); D.ell(g, -0.09, 1.98, 0.03, 0.035); D.ell(g, 0.09, 1.98, 0.03, 0.035);
+    g.fillStyle = ink('#6a4a32'); D.rect(g, 0.34, 0, 0.09, 2.0); g.fillStyle = ink('#9aa0a0'); D.poly(g, [[0.3, 2.0], [0.72, 2.05], [0.5, 1.75]]);
+  }, { w: 1.7, h: 2.7, name: 'farmer' }),
+  cat: () => drawnPiece((g, ink) => {
+    g.fillStyle = ink('#f3ece0'); D.ell(g, -0.3, 0.12, 0.22, 0.06, -0.3); D.ell(g, 0, 0.36, 0.26, 0.36); D.ell(g, 0.06, 0.84, 0.22, 0.19);
+    D.poly(g, [[-0.1, 0.94], [-0.08, 1.14], [0.03, 1.0]]); D.poly(g, [[0.1, 1.0], [0.2, 1.14], [0.24, 0.94]]);
+    g.fillStyle = ink('#e08a3a'); D.ell(g, -0.08, 0.5, 0.14, 0.12); D.ell(g, 0.14, 0.92, 0.09, 0.07); g.fillStyle = ink('#2a2420'); D.ell(g, 0.06, 0.24, 0.1, 0.08);
+    g.fillStyle = ink(C.ink, 'print'); D.ell(g, 0.0, 0.86, 0.022, 0.03); D.ell(g, 0.13, 0.86, 0.022, 0.03);
+  }, { w: 1.0, h: 1.2, name: 'cat' }),
+};
+
+// ---- 5. the samurai: a small 3D paper model (mechanisms.md section 12), facing +z -------------------------------------
+// Every part is a T: a frontal card with a profile card right behind it. Layers front to back: hair (0.16), face
+// (0.08), kimono and arms (0), hakama legs (-0.16). Arms hang beside the body; the katana rides the left hip in its own
+// plane outside the arm, so no card ever cuts into another, standing or striding.
+const samurai = () => {
+  const g = new H.THREE.Group(), body = new H.THREE.Group(); g.add(body);
+  const PROFILE = -Math.PI / 2, T = 0.05, GAP = 0.03, SIDE = 0.01;
+  const card = ([pts, paint], seed, { x = 0, y = 0, z = 0, ry = 0, parent = body, back = 'mirror', name = '', cut = null } = {}) => {
+    const m = makeCard(pts, { paint, paper: H.paper, thickness: T, edgeWidth: 0.04, pxPerUnit: 64, seed, back, folds: [], geomPts: cut });
+    m.position.set(x, y, z); m.rotation.y = ry; m.name = name; parent.add(m); return m;
+  };
+  const ext = ([pts]) => pts.reduce((e, [x, y]) => ({ x0: Math.min(e.x0, x), x1: Math.max(e.x1, x), y0: Math.min(e.y0, y), y1: Math.max(e.y1, y) }), { x0: Infinity, x1: -Infinity, y0: Infinity, y1: -Infinity });
+  const behind = (piece, z0) => z0 - T / 2 - GAP - ext(piece).x1;
+  const band = (pts, lo, hi, k = 1) => [[lo, 1], [hi, -1]].reduce((poly, [v, s]) => {
+    const out = [], ok = (p) => s * (p[k] - v) >= 0;
+    poly.forEach((a, i) => { const b = poly[(i + 1) % poly.length]; if (ok(a)) out.push(a); if (ok(a) !== ok(b)) { const t = (v - a[k]) / (b[k] - a[k]); out.push(k ? [a[0] + (b[0] - a[0]) * t, v] : [v, a[1] + (b[1] - a[1]) * t]); } });
+    return out;
+  }, pts);
+  const kimono = '#2a4470', kimonoSide = '#243b62', collar = '#f2ead8', hakama = '#6a5a4c', skin = '#f3dcbc', hair = '#241812';
+  const Z = { hair: 0.16, face: 0.08, kimono: 0, legs: -0.16 };
+  // the torso: the kimono front, white under-collar crossed left over right, a dark obi, the hakama's top with its stripes
+  const front = drawnPiece((gg, ink) => {
+    gg.fillStyle = ink(kimono); D.rect(gg, -0.4, 0, 0.8, 1.3, 0.2);
+    gg.fillStyle = ink(hakama); D.rect(gg, -0.41, 0, 0.82, 0.42, 0.1);
+    gg.fillStyle = ink('#3a2418'); D.rect(gg, -0.41, 0.4, 0.82, 0.13);
+    gg.fillStyle = ink(collar); D.poly(gg, [[-0.24, 1.3], [-0.1, 1.3], [0.12, 0.98], [0.02, 0.92]]); D.poly(gg, [[0.24, 1.3], [0.1, 1.3], [0.0, 1.12]]);
+    gg.fillStyle = ink(shade(hakama, -0.35), 'print'); for (const x of [-0.3, -0.15, 0.0, 0.15, 0.3]) D.rect(gg, x - 0.012, 0.02, 0.024, 0.37);
+    gg.fillStyle = ink('#f2ead8', 'print'); D.ell(gg, -0.22, 0.95, 0.05, 0.05);   // a family crest on the chest
+  }, { w: 0.86, h: 1.32, name: 'kimono' });
+  const torsoY = 0.78, tx = ext(front), torsoTop = torsoY + tx.y1;
+  card(front, 401, { y: torsoY, z: Z.kimono, back: plain(shade(kimono, -0.06)), name: 'kimono' });
+  const sidePiece = drawnPiece((gg, ink) => { gg.fillStyle = ink(kimonoSide); D.rect(gg, -0.24, 0, 0.48, 1.26, 0.18); gg.fillStyle = ink(hakama); D.rect(gg, -0.24, 0, 0.48, 0.42, 0.1); gg.fillStyle = ink('#3a2418'); D.rect(gg, -0.24, 0.4, 0.48, 0.13); }, { w: 0.55, h: 1.3, name: 'kimono side' });
+  const TORSO = 0.32, sideZ = behind(sidePiece, Z.kimono);
+  card(sidePiece, 402, { y: 0.8, z: sideZ, ry: PROFILE, name: 'kimono side', cut: band(sidePiece[0], Z.kimono - T / 2 - GAP - TORSO - sideZ, 9, 0) });
+  // legs: wide hakama legs with white tabi and straw sandals, on hip pivots a layer behind the kimono
+  const legFront = (i) => drawnPiece((gg, ink) => { gg.fillStyle = ink(hakama); D.rect(gg, -0.12, 0.16, 0.24, 0.82, 0.05); gg.fillStyle = ink(shade(hakama, -0.35), 'print'); D.rect(gg, -0.04, 0.2, 0.025, 0.74); D.rect(gg, 0.05, 0.2, 0.025, 0.74); gg.fillStyle = ink('#f4f0e6'); D.rect(gg, -0.09, 0.04, 0.18, 0.16, 0.05); gg.fillStyle = ink('#b08a50'); D.rect(gg, -0.12, 0, 0.24, 0.06, 0.02); }, { w: 0.3, h: 1.0, name: `leg ${i}` });
+  const legSide = (i) => drawnPiece((gg, ink) => { gg.fillStyle = ink(shade(hakama, -0.08)); D.rect(gg, -0.12, 0.16, 0.24, 0.82, 0.05); gg.fillStyle = ink('#f4f0e6'); D.rect(gg, -0.08, 0.04, 0.24, 0.15, 0.05); gg.fillStyle = ink('#b08a50'); D.rect(gg, -0.1, 0, 0.3, 0.06, 0.02); }, { w: 0.45, h: 1.0, name: `leg ${i} side` });
+  const hipX = ext(legFront(0)).x1 + T / 2 + SIDE;
+  const legs = [-hipX, hipX].map((x, i) => {
+    const hip = new H.THREE.Group(); hip.position.set(x, 0.95, Z.legs); body.add(hip);
+    const side = legSide(i);
+    card(legFront(i), 410 + i, { y: -0.97, parent: hip, name: `leg ${i}` });
+    card(side, 420 + i, { y: -0.97, z: behind(side, 0), ry: PROFILE, parent: hip, name: `leg ${i} side` });
+    return hip;
+  });
+  // the head: a stern face (thick brows, a small mouth, a shadow of stubble) in front of the kimono; the back of the
+  // head printed with hair; its profile trimmed between the collar and the hair cap
+  const face = drawnPiece((gg, ink) => {
+    gg.fillStyle = ink(skin); D.ell(gg, 0, 0.38, 0.35, 0.38);
+    gg.fillStyle = ink(hair, 'print'); D.rect(gg, -0.3, 0.58, 0.6, 0.12, 0.05); D.rect(gg, -0.2, 0.43, 0.13, 0.04, 0.02); D.rect(gg, 0.07, 0.43, 0.13, 0.04, 0.02);
+    gg.fillStyle = ink('#1e140e', 'print'); D.ell(gg, -0.13, 0.36, 0.04, 0.045); D.ell(gg, 0.13, 0.36, 0.04, 0.045);
+    gg.fillStyle = ink('#8a4a32', 'print'); D.rect(gg, -0.07, 0.17, 0.14, 0.03, 0.015);
+    gg.fillStyle = ink('#c9a888', 'print'); D.ell(gg, 0, 0.12, 0.17, 0.06);
+  }, { w: 0.8, h: 0.8, name: 'face' });
+  card(face, 404, { y: 1.88, z: Z.face, back: plain(hair), name: 'face' });
+  const hairY = 2.42, headY = 1.86;
+  const headSide = drawnPiece((gg, ink) => { gg.fillStyle = ink(shade(skin, -0.04)); D.ell(gg, 0, 0.38, 0.33, 0.38); gg.fillStyle = ink(hair); D.ell(gg, -0.12, 0.46, 0.24, 0.3); gg.fillStyle = ink('#1e140e', 'print'); D.ell(gg, 0.22, 0.36, 0.03, 0.045); gg.fillStyle = ink('#e0bfa0', 'print'); D.ell(gg, 0.02, 0.36, 0.06, 0.08); }, { w: 0.75, h: 0.8, name: 'head side' });
+  card(headSide, 405, { y: headY, z: behind(headSide, Z.face), ry: PROFILE, name: 'head side', cut: band(band(headSide[0], torsoTop + GAP - headY, hairY - GAP - headY), -0.2, 9, 0) });
+  // the hair cap with the topknot (chonmage) laid forward over the crown
+  const hairPiece = (c) => drawnPiece((gg, ink) => { gg.fillStyle = ink(c); D.rect(gg, -0.35, 0, 0.7, 0.3, 0.15); gg.fillStyle = ink(shade(c, 0.12)); D.rect(gg, -0.08, 0.24, 0.16, 0.13, 0.05); D.ell(gg, 0, 0.38, 0.11, 0.06); gg.fillStyle = ink('#f2ead8', 'print'); D.rect(gg, -0.08, 0.28, 0.16, 0.03); }, { w: 0.75, h: 0.6, name: 'hair' });
+  card(hairPiece(hair), 406, { y: hairY, z: Z.hair, name: 'hair' });
+  // no profile card for the hair: from the high camera its back edge would rise past the cap like a stalk;
+  // the head's profile card carries the hair
+  // arms: wide kimono sleeves with the hand below, on shoulder pivots just outside the kimono
+  const armArt = (c, name) => drawnPiece((gg, ink) => { gg.fillStyle = ink(c); D.rect(gg, -0.12, 0.16, 0.24, 0.66, 0.1); gg.fillStyle = ink(shade(c, -0.25), 'print'); D.rect(gg, -0.12, 0.2, 0.24, 0.03); gg.fillStyle = ink(skin); D.ell(gg, 0, 0.09, 0.09, 0.09); }, { w: 0.3, h: 0.85, name });
+  const shoulderX = tx.x1 + ext(armArt(kimono, 'arm')).x1 + SIDE;
+  const arms = [-shoulderX, shoulderX].map((x, i) => {
+    const sh = new H.THREE.Group(); sh.position.set(x, 1.98, Z.kimono); body.add(sh);
+    const side = drawnPiece((gg, ink) => { gg.fillStyle = ink(kimonoSide); D.rect(gg, -0.12, 0.16, 0.24, 0.3, 0.1); gg.fillStyle = ink(skin); D.ell(gg, 0, 0.09, 0.09, 0.09); }, { w: 0.3, h: 0.85, name: `arm ${i} side` });
+    card(armArt(kimono, `arm ${i}`), 430 + i, { y: -0.8, parent: sh, name: `arm ${i}` });
+    card(side, 440 + i, { y: -0.8, z: behind(side, 0), ry: PROFILE, parent: sh, name: `arm ${i} side` });
+    return sh;
+  });
+  // the katana at the left hip, in profile: black lacquered scabbard sweeping back, the guard, the wrapped hilt forward
+  const katana = drawnPiece((gg, ink) => {
+    gg.fillStyle = ink('#1c1816'); D.poly(gg, [[-0.75, 0.0], [0.12, 0.34], [0.1, 0.45], [-0.78, 0.1]]);
+    gg.fillStyle = ink('#c9a24a'); D.ell(gg, 0.15, 0.41, 0.05, 0.11);
+    gg.fillStyle = ink('#2a2a3a'); D.poly(gg, [[0.18, 0.38], [0.55, 0.56], [0.52, 0.64], [0.16, 0.47]]);
+    gg.fillStyle = ink('#e8dcc0', 'print'); for (let k = 0; k < 4; k++) D.ell(gg, 0.24 + k * 0.085, 0.45 + k * 0.04, 0.024, 0.018);
+  }, { w: 1.9, h: 0.8, name: 'katana' });
+  const swordX = -(shoulderX + ext(armArt(kimono, 'arm')).x1 + 0.05);
+  card(katana, 450, { x: swordX, y: 0.78, z: 0.05, ry: PROFILE, name: 'katana' });
+  const hilt = drawnPiece((gg, ink) => { gg.fillStyle = ink('#1c1816'); D.poly(gg, [[-0.3, 0.0], [-0.06, 0.12], [-0.08, 0.2], [-0.32, 0.08]]); gg.fillStyle = ink('#c9a24a'); D.ell(gg, -0.05, 0.16, 0.06, 0.06); gg.fillStyle = ink('#2a2a3a'); D.poly(gg, [[-0.02, 0.13], [0.2, 0.25], [0.17, 0.32], [-0.05, 0.2]]); gg.fillStyle = ink('#e8dcc0', 'print'); for (let k = 0; k < 3; k++) D.ell(gg, 0.03 + k * 0.06, 0.19 + k * 0.035, 0.018, 0.014); }, { w: 0.7, h: 0.36, name: 'hilt' });
+  card(hilt, 451, { x: -0.02, y: torsoY + 0.38, z: Z.face, name: 'hilt' });
+  // the stride (motion.md section 8): legs linear in distance in the stance, eased in the swing; arms opposite, the
+  // sword-side arm swinging less (a hand near the hilt); the body bobs twice a stride
+  const legLen = 0.97 * 1.25, stepLen = 1.15, R = stepLen / (2 * legLen);
+  const leg = (ph, gait) => { const u = (ph / Math.PI) % 2, A = gait * R; if (u >= 1) return A * (3 - 2 * u); const e = u * u * (3 - 2 * u); return A * (2 * e - 1); };
+  g.userData.stride = (walked, gait) => {
+    const ph = walked / stepLen * Math.PI, l0 = leg(ph, gait), l1 = leg(ph + Math.PI, gait);
+    legs[0].rotation.x = -l0; legs[1].rotation.x = -l1;
+    arms[0].rotation.x = l0 * 0.7 * 0.35; arms[1].rotation.x = l1 * 0.7;
+    body.position.y = Math.abs(Math.sin(ph)) * 0.04 * gait;
+  };
+  return g;
+};
+
+// ---- 6. the world -------------------------------------------------------------------------------------------------------
+const popup = (pts, paint, o = {}) => H.popup(pts, paint, o);
+const streamDist = (x, z) => { let d = 1e9; for (let s = -7; s <= 7; s += 0.25) d = Math.min(d, Math.hypot(x - streamX(z + s), s)); return d; };
+const streetDist = (x, z) => { let d = 1e9; for (let s = -5; s <= 5; s += 0.25) d = Math.min(d, Math.hypot(x - streetX(z + s), s)); return d; };
+const keep = [], mark = (x, z, r) => keep.push([x, z, r]);
+const inPaddy = (x, z, m = 0) => PADDIES.some(([px, pz, w, d, a]) => { const dx = x - px, dz = z - pz, u = dx * Math.cos(a) + dz * Math.sin(a), v = -dx * Math.sin(a) + dz * Math.cos(a); return Math.abs(u) < w / 2 + m && Math.abs(v) < d / 2 + m; });
+const free = (x, z, m = 0) => streamDist(x, z) > 3.6 + m && streetDist(x, z) > 2.0 + m && !inPaddy(x, z, m) && keep.every(([a, b, r]) => Math.hypot(x - a, z - b) > r + m);
+const LIFE = { critters: [], flowers: [] };
+
+// the street crossing: a built wooden bridge with railed sides, the hero walks over it
+let bz = -20; for (let z = -40; z < 10; z += 0.1) if (Math.sign(streetX(z) - streamX(z)) !== Math.sign(streetX(z + 0.1) - streamX(z + 0.1))) { bz = z; break; }
+{
+  const dxp = streetX(bz + 0.5) - streetX(bz - 0.5), dxr = streamX(bz + 0.5) - streamX(bz - 0.5);
+  const yawB = Math.atan2(dxp, 1), cross = Math.abs(Math.sin(yawB - Math.atan2(dxr, 1))), span = Math.min(14, 2 * 3.4 / Math.max(0.4, cross) + 1.6);
+  const side = (deckH) => (P) => {
+    const { box, U } = P; P.gradient(shade(C.cedar, 0.14), shade(C.cedar, -0.1), 0); P.felt(1);
+    P.marks('stripe', { color: shade(C.cedar, -0.3), alpha: 0.3, size: 0.05 });
+    P.layer((g) => { g.beginPath(); for (let i = 0; i <= 48; i++) { const x = box.x0 + box.w * i / 48; (i ? g.lineTo : g.moveTo).call(g, x, deckH(x) + U * 0.06); } g.lineTo(box.x1 + 1, box.y1 + 1); g.lineTo(box.x0 - 1, box.y1 + 1); g.closePath(); g.fill(); }, shade(C.cedar, 0.1), { rim: 0.9, lip: 0.8 });
+    P.layer((g) => { for (let k = 0; k <= 8; k++) { const x = box.x0 + box.w * (0.04 + 0.92 * k / 8); g.fillRect(x - U * 0.04, deckH(x), U * 0.08, box.h); } }, C.cedarDark, { lip: 0.6, depth: 0.6 });
+    P.innerShade(shade(C.cedar, -0.6), { alpha: 0.3, blurPx: 10 });
+  };
+  const br = popup(null, null, { node: bridge({ span, width: 3.0, paper: H.paper, seed: 91, style: 'wood', colors: { wood: C.cedar },
+    paints: { deck: planks(shade(C.cedar, 0.12), 7, true), side: (deckH, arch) => { void arch; return side(deckH); } } }), height: 4, x: streamX(bz), z: bz, yaw: yawB, self: true });
+  br.pivot.children[0].name = 'bridge'; walk.add(br.pivot.children[0]); mark(streamX(bz), bz, span / 2 + 1.5); H.spots.bridge = [streamX(bz), bz];
+}
+walk.block((x, z) => streamDist(x, z) < 2.7);
+walk.block((x, z) => inPaddy(x, z, -0.4));
+
+if (flags.TEST) {
+  const doll = samurai(); H.setHero(popup(null, null, { node: doll, height: 3.1, x: 2, z: -4, sway: 0.2, scale: 1.25 }), { stride: doll.userData.stride });
+  popup(...K.persimmon(), { x: -3, z: -8, cross: true, sway: 0.8 }); popup(...K.toro(), { x: 6, z: -6, cross: true });
+} else {
+  // the townhouses along the street (machiya), a storehouse, each with a lantern pool at the door at dusk
+  const side = (z) => Math.sign(streetX(z) - streamX(z)) || 1;
+  const CURTAINS = [C.indigo, '#6a3a5a', '#3a5a4a', '#7a3a2a', C.indigo, '#4a4a6a', '#6a5a2a', C.indigo, '#3a5a4a'];
+  const houses = [[-3, 1], [-9.5, 1], [-22, 1], [-29, 1], [-35, 1], [-6, -1], [-12.5, -1], [-26, -1], [-32.5, -1]];
+  houses.forEach(([z, sd], i) => {
+    const dims = { w: 6.2 + (i % 3) * 0.5, d: 4.4, wallH: 4.0 + (i % 2) * 0.4, roofH: 2.0 };
+    const x = streetX(z) + sd * 7.0 * side(z); if (!free(x, z, 1.5)) return;
+    const node = boxFold({ ...dims, overhang: 0.4, paper: H.paper, seed: 71 + i * 7, paints: { front: machiyaFront(CURTAINS[i]), gable: machiyaGable, roof: kawara }, print: H.cardOpts(x, z) });
+    const h = popup(null, null, { node, height: dims.wallH + dims.roofH, x, z, yaw: (rnd() - 0.5) * 0.25, solid: 3.4 });
+    H.glowing(h.group); H.lamp(x, 2.4, z + 2.8, 1, 10); mark(x, z, 4.6);
+  });
+  { const z = -16, x = streetX(z) + 7.5 * side(z); if (free(x, z, 1)) {
+    const node = boxFold({ w: 5.0, d: 4.0, wallH: 5.2, roofH: 1.9, overhang: 0.3, paper: H.paper, seed: 131, paints: { front: kuraFront, gable: plain('#efe8d8', 0.5), roof: kawara }, print: H.cardOpts(x, z) });
+    popup(null, null, { node, height: 5.8, x, z, yaw: 0.2, solid: 3 }); mark(x, z, 3.8); } }
+  // the shrine: torii, a pair of stone lanterns, a small hall behind
+  popup(...K.torii(), { x: SHRINE.x - 2.6, z: SHRINE.z + 1.4, yaw: -0.35, scale: 1.05 }); mark(SHRINE.x - 2.6, SHRINE.z + 1.4, 3.4);
+  for (const dx of [-1.6, 1.6]) { const x = SHRINE.x + dx, z = SHRINE.z - 0.6; H.glowing(popup(...K.toro(), { x, z, cross: true }).group); H.lamp(x, 2, z, 0.6, 7); mark(x, z, 1.2); }
+  { const x = SHRINE.x + 0.5, z = SHRINE.z - 4.2, node = boxFold({ w: 3.4, d: 2.8, wallH: 2.4, roofH: 1.6, overhang: 0.4, paper: H.paper, seed: 151, paints: { front: planks('#9a6a44', 6, true), gable: plain('#8a5a3a'), roof: kawara }, print: H.cardOpts(x, z) });
+    popup(null, null, { node, height: 4, x, z, yaw: -0.15, solid: 2.4 }); mark(x, z, 3); }
+  // Meiji signs: a rickshaw waiting on the street, telegraph poles along it
+  { const z = -3.5, x = streetX(z) + 2.6; popup(...K.rickshaw(), { x, z, yaw: 0.4 }); mark(x, z, 2.2); }
+  for (const z of [-8, -24, -38]) { const x = streetX(z) + 2.6 * (z === -24 ? -1 : 1); if (free(x, z, 0)) { popup(...K.telegraph(), { x, z, cross: true }); mark(x, z, 1); } }
+  // lanterns, barrels, a well, the villagers, a cat
+  for (const z of [-1, -13, -26]) { const x = streetX(z) - 2.4; if (free(x, z, 0)) { H.glowing(popup(...K.lantern(), { x, z, cross: true }).group); H.lamp(x, 3, z, 0.8, 8); mark(x, z, 0.8); } }
+  { const z = -7.5, x = streetX(z) + 3.2; if (free(x, z, 0)) { popup(...K.barrels(), { x, z, yaw: -0.2 }); mark(x, z, 1.5); } }
+  { const z = -14, x = streetX(z) + 4.2; if (free(x, z, 0)) { popup(...K.well(), { x, z, yaw: -0.3, scale: 1.3, solid: 1.1 }); mark(x, z, 1.8); } }
+  for (const [kind, z, dx] of [['woman', -9, -1.0], ['farmer', -18, 1.3], ['woman', -30, 0.8]]) { const x = streetX(z) + dx; LIFE.critters.push([popup(...K[kind](), { x, z, yaw: (rnd() - 0.5) * 0.4 }), 'graze']); }
+  { const z = -4.5, x = streetX(-4.5) - 3.6; LIFE.critters.push([popup(...K.cat(), { x, z }), 'pet']); }
+  // the paddies' racks and their farmer
+  for (const [dx, dz] of [[-1, -4.5], [4, 4.2]]) { const x = PADDIES[0][0] + dx, z = PADDIES[0][1] + dz; popup(...K.rack(), { x, z, yaw: 0.1 }); mark(x, z, 3); }
+  { const x = PADDIES[1][0] - 6.5, z = PADDIES[1][1] + 1; popup(...K.fence(), { x, z, yaw: -0.4 }); mark(x, z, 2.8); }
+  // the hero, on the street, lower right
+  { const doll = samurai(), hero = popup(null, null, { node: doll, height: 3.1, x: HERO_AT[0], z: HERO_AT[1], sway: 0.2, scale: 1.25 }); H.setHero(hero, { stride: doll.userData.stride }); mark(HERO_AT[0], HERO_AT[1], 2.4); }
+
+  // the fill: woods (high), groups (middle), clearings (low), seeded per cell so every frame shape sees the same world
+  const cellSeed = (gx, gz, salt) => (Math.imul(Math.round(gx * 10), 73856093) ^ Math.imul(Math.round(gz * 10), 19349663) ^ Math.imul(salt, 83492791)) >>> 0;
+  const lush = (x, z) => 0.5 + 0.24 * Math.sin(x * 0.12 + 1.3) * Math.sin(z * 0.14 + 0.4) + 0.16 * Math.sin(x * 0.21 + z * 0.15 + 2.2) + 0.1 * Math.sin(x * 0.05 - z * 0.31);
+  const corridor = (x, z) => z > HERO_AT[1] - 1 && z < HERO_AT[1] + 16 && Math.abs(x - HERO_AT[0]) < 7 + (z - HERO_AT[1]) * 0.35;
+  const TREES = ['persimmon', 'persimmon', 'maple', 'pine', 'bamboo'], DRESS = ['shrub', 'shrub', 'rock', 'susuki', 'susuki', 'cosmos', 'cosmos', 'tuft'];
+  const trees = [], placed = [];
+  const fill = (see, res) => { for (let gz = -46; gz <= 18; gz += 3.2) for (let gx = -46; gx <= 46; gx += 3.2) {
+    rnd = P2.rng(cellSeed(gx, gz, 23));
+    const x = gx + (rnd() - 0.5) * 2.6, z = gz + (rnd() - 0.5) * 2.6, l = lush(x, z);
+    if (!see(x, z, 0.12, 4) || l < 0.3 || placed.some(([px, pz]) => Math.hypot(x - px, z - pz) < 3.0)) continue;
+    placed.push([x, z]);
+    if (l > 0.5 && free(x, z, 1.6) && !corridor(x, z) && trees.every(([tx, tz]) => Math.hypot(x - tx, z - tz) > 4.8)) {
+      trees.push([x, z]); const kind = TREES[Math.floor(rnd() * TREES.length)];
+      popup(...K[kind](), { x, z, cross: kind === 'bamboo' ? false : kind === 'pine' ? 'half' : true, sway: kind === 'pine' ? 0.3 : 0.7, res, solid: 0.6 });
+    } else if (free(x, z, 1.0)) {
+      const kinds = [...new Set(Array.from({ length: 4 }, () => DRESS[Math.floor(rnd() * DRESS.length)]))];
+      kinds.forEach((k, i) => { const px = x + (i - (kinds.length - 1) / 2) * 1.7, pz = z + (i % 2) * 0.8; if (!free(px, pz, 0.4)) return;
+        const h = popup(...K[k](), { x: px, z: pz, yaw: (rnd() - 0.5) * 0.6, scale: 0.85 + rnd() * 0.3, sway: k === 'rock' ? 0 : 0.6, res }); void h; });
+    }
+  } };
+  fill(H.inFrame, 1);
+  // small fillers between the groups (tufts, cosmos, stones), never in the clearings
+  for (let gz = -30; gz <= 12; gz += 2.1) for (let gx = -40; gx <= 40; gx += 2.1) {
+    rnd = P2.rng(cellSeed(gx, gz, 71));
+    const x = gx + (rnd() - 0.5) * 1.6, z = gz + (rnd() - 0.5) * 1.6;
+    if (!H.inFrame(x, z, 0.05, 1) || lush(x, z) < 0.3 || !free(x, z, 0.4) || corridor(x, z) || placed.some(([px, pz]) => Math.hypot(x - px, z - pz) < 1.8)) continue;
+    placed.push([x, z]);
+    const k = ['tuft', 'cosmos', 'tuft', 'rock', 'susuki'][Math.floor(rnd() * 5)];
+    popup(...K[k](), { x, z, yaw: (rnd() - 0.5) * 0.7, scale: 0.6 + rnd() * 0.25, sway: k === 'rock' ? 0 : 0.6 });
+  }
+  // big blurred trees across the bottom edge sell the miniature
+  rnd = P2.rng(505);
+  for (const [sx, dz, s, kind] of [[-1.0, 5.2, 1.9, 'maple'], [-0.35, 6.6, 1.7, 'pine'], [0.62, 7.0, 1.8, 'persimmon'], [1.08, 5.5, 2.0, 'bamboo']]) {
+    const p = H.groundAt(sx, -1); if (!p) continue;
+    popup(...K[kind](), { x: p.x, z: p.z + dz, cross: kind === 'bamboo' ? false : kind === 'pine' ? 'half' : true, scale: s, sway: 0.5 });
+  }
+  fill((x, z, m, y) => H.inReach(x, z, 0.02, y) && !H.inFrame(x, z, m, y), 0.75);
+}
+
+// ---- 7. a living world: maple leaves, red dragonflies over the paddies, crows, cloud shadows, villagers and a cat ----
+if (!flags.TEST) {
+  const life = createLife({ scene: H.scene, camera: H.camera, heroHeight: H.heroHeight, seed: 61, wind: [0.9, 0.4] });
+  life.fallers({ count: 50, cut: 'leaf', colors: [C.maple, '#e8a33a', '#a8452a', C.persimmon], size: [0.2, 0.3], land: 9 });
+  life.flyers({ count: 10, cut: 'wing', colors: ['#c9402a', '#d8582e'], size: 0.16, anchors: PADDIES.map(([x, z]) => [x, z]), roam: 2.2, height: [0.8, 1.6], flap: 14 });
+  life.flock({ size: 4, height: 3.6, colors: ['#3a3634', '#2c2826'] });
+  life.cloudShadows({ count: 4 });
+  for (const [h, behaviour] of LIFE.critters) life.critter(h.group, { behaviour, hero: H.hero.group.position, walk: H.walk, roam: 1.0, speed: 0.4 });
+  life.setNight({ night: 1, dusk: 0.5 }[flags.MOOD] ?? 0);
+  life.reset(H.target);
+  H.onStep((t, dt) => life.update(dt, H.target));
+  H.onRestart(() => life.reset(H.target));
+}
+
+H.start();
