@@ -46,6 +46,25 @@
     color: var(--ink); background: var(--card); border: 1px solid var(--card-edge); border-radius: 12px; padding: 1px 8px 6px;
     box-shadow: 1px 2px 0 rgba(90, 55, 25, .25); }
   .story-marker.ready { color: #fff; background: var(--red); border-color: #8a2a1c; }
+  .story-again { font: 600 15px var(--serif); color: #fff; background: var(--red); border: 1px solid #8a2a1c; border-radius: 3px;
+    padding: 8px 18px; cursor: pointer; box-shadow: 1px 2px 0 rgba(90, 55, 25, .25); }
+  .story-dialog { cursor: pointer; }
+  /* touch screens: a paper thumb pad (bottom left) and one action button (bottom right), clear of the home bar */
+  .story-pad { position: fixed; left: max(18px, env(safe-area-inset-left, 0px)); bottom: calc(18px + env(safe-area-inset-bottom, 0px));
+    width: 124px; height: 124px; border-radius: 50%; z-index: 14; touch-action: none; user-select: none; -webkit-user-select: none;
+    background: rgba(243, 234, 214, .55); border: 2px solid rgba(217, 201, 168, .9); box-shadow: 2px 4px 0 rgba(90, 55, 25, .2); }
+  .story-knob { position: absolute; left: 50%; top: 50%; width: 54px; height: 54px; margin: -27px 0 0 -27px; border-radius: 50%;
+    background: var(--card); border: 1px solid var(--card-edge); box-shadow: 1px 3px 0 rgba(90, 55, 25, .3); pointer-events: none; }
+  .story-act { position: fixed; right: max(18px, env(safe-area-inset-right, 0px)); bottom: calc(40px + env(safe-area-inset-bottom, 0px));
+    min-width: 92px; height: 64px; z-index: 16; font: 600 19px var(--serif); color: #fff; background: var(--red);
+    border: 1px solid #8a2a1c; border-radius: 32px; box-shadow: 2px 4px 0 rgba(90, 55, 25, .3); touch-action: manipulation; }
+  body.story-touch .story-dialog { bottom: calc(160px + env(safe-area-inset-bottom, 0px)); }
+  body.story-touch .story-tasks { top: max(12px, env(safe-area-inset-top, 0px)); left: max(12px, env(safe-area-inset-left, 0px)); }
+  @media (max-width: 560px) {
+    .story-tasks { min-width: 0; padding: 8px 12px 6px; } .story-tasks h2 { font-size: 11px; } .story-tasks ul { font-size: 13px; }
+    .story-card { padding: 22px 20px 18px; } .story-card h1 { font-size: 27px; margin-bottom: 12px; } .story-card p { font-size: 15px; }
+    .story-text { font-size: 16px; } .story-dialog { padding: 12px 16px 10px; }
+  }
   [hidden] { display: none !important; }
 </style>
 <!-- "papercraft/" points at the skill's assets folder (lib/ and examples/) -->

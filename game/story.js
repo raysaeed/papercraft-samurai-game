@@ -83,7 +83,26 @@ export function createStory(H, world) {
   const dialog = el('div', 'story-dialog'); dialog.hidden = true;
   const who = el('div', 'story-who', dialog), text = el('p', 'story-text', dialog), choices = el('div', 'story-choices', dialog), next = el('div', 'story-next', dialog, 'Space ▸');
   const card = el('div', 'story-card');
-  card.addEventListener('click', () => { if (state.phase === 'intro') act(); });
+  // touch screens: a thumb pad that steers the hero (the harness's own scripted stick) and one action button
+  const touch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
+  if (touch) document.body.classList.add('story-touch');
+  const pad = el('div', 'story-pad'), knob = el('div', 'story-knob', pad), actBtn = el('button', 'story-act', document.body, 'Talk');
+  pad.hidden = actBtn.hidden = !touch; actBtn.type = 'button';
+  if (touch) next.innerHTML = 'Tap \u25b8';
+  card.addEventListener('click', (e) => { if (state.phase === 'intro') act(); else if (state.phase === 'ending' && e.target.closest('button')) location.reload(); });
+  dialog.addEventListener('click', (e) => { if (state.phase === 'dialog' && !e.target.closest('button')) act(); });
+  actBtn.addEventListener('click', () => act());
+  let padId = null;
+  const steer = (x, z) => window.__papercraft?.steer(x, z);
+  const padMove = (e) => {
+    const r = pad.getBoundingClientRect(), R = r.width / 2, dx = e.clientX - (r.left + R), dy = e.clientY - (r.top + R), l = Math.hypot(dx, dy), k = Math.min(1, l / (R * 0.8));
+    knob.style.transform = `translate(${(l ? dx / l : 0) * k * R * 0.55}px, ${(l ? dy / l : 0) * k * R * 0.55}px)`;
+    if (k < 0.2 || busy()) steer(null); else steer(dx, dy);      // the page's x and z match the pad's right and down
+  };
+  const padEnd = () => { padId = null; knob.style.transform = ''; steer(null); };
+  pad.addEventListener('pointerdown', (e) => { padId = e.pointerId; try { pad.setPointerCapture(e.pointerId); } catch { /* a pointer the browser no longer tracks */ } padMove(e); e.preventDefault(); });
+  pad.addEventListener('pointermove', (e) => { if (e.pointerId === padId) padMove(e); });
+  pad.addEventListener('pointerup', padEnd); pad.addEventListener('pointercancel', padEnd);
   const markers = Object.fromEntries(Object.keys(world.npcs).map((id) => [id, el('div', 'story-marker', document.body, '…')]));
   const esc = (s) => s.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
 
@@ -108,7 +127,7 @@ export function createStory(H, world) {
 
   // ---- talking ---------------------------------------------------------------------------------------------------
   let near = null;
-  function say(id, lines) { state.phase = 'dialog'; state.who = id; state.lines = lines; state.line = 0; release(); prompt.hidden = true; showLine(); }
+  function say(id, lines) { state.phase = 'dialog'; state.who = id; state.lines = lines; state.line = 0; release(); padEnd(); prompt.hidden = true; showLine(); }
   function showLine() {
     const [name, line] = state.lines[state.line];
     who.textContent = name; who.className = 'story-who' + (name === 'Hayato' ? ' hero' : '');
@@ -148,7 +167,7 @@ export function createStory(H, world) {
         H.scene.add(s);
       }
     }
-    setTimeout(() => showCard(`<p class="story-kicker">Ending</p><h1>${esc(end.title)}</h1>${end.text.map((t) => `<p>${esc(t)}</p>`).join('')}<p class="story-controls">Press R to play again</p>`), 1800);
+    setTimeout(() => showCard(`<p class="story-kicker">Ending</p><h1>${esc(end.title)}</h1>${end.text.map((t) => `<p>${esc(t)}</p>`).join('')}<p class="story-controls"><button type="button" class="story-again">Play again</button>${touch ? '' : ' or press R'}</p>`), 1800);
   }
   function act() {
     if (state.phase === 'intro') { card.hidden = true; state.phase = 'play'; renderTasks(); return; }
@@ -165,6 +184,7 @@ export function createStory(H, world) {
     for (const [id, h] of Object.entries(world.npcs)) { const p = h.group.position, d = Math.hypot(p.x - hp.x, p.z - hp.z); if (d < bestD) { bestD = d; best = id; } }
     near = best;
     prompt.hidden = !(state.phase === 'play' && near);
+    if (touch) { prompt.hidden = true; actBtn.hidden = !((state.phase === 'play' && near) || state.phase === 'dialog'); actBtn.textContent = state.phase === 'dialog' ? 'Next' : 'Talk'; }
     if (near) prompt.innerHTML = `<b>Space</b> talk to ${esc(NAMES[near])}`;
     const r = H.renderer.domElement.getBoundingClientRect();
     for (const [id, h] of Object.entries(world.npcs)) {
@@ -180,7 +200,7 @@ export function createStory(H, world) {
 
   // ---- start: the title card ----------------------------------------------------------------------------------------
   const I = SCRIPT.intro;
-  showCard(`<p class="story-kicker">Paper Samurai · Stage 1</p><h1>${I.title}</h1>${I.lines.map((t) => `<p>${esc(t)}</p>`).join('')}<p class="story-controls">${I.controls}</p><p class="story-start"><b>Click</b> or press <b>Space</b> to begin</p>`);
+  showCard(`<p class="story-kicker">Paper Samurai · Stage 1</p><h1>${I.title}</h1>${I.lines.map((t) => `<p>${esc(t)}</p>`).join('')}<p class="story-controls">${touch ? 'Drag the pad at the bottom left to walk · tap Talk near someone' : I.controls}</p><p class="story-start">${touch ? '<b>Tap</b> to begin' : '<b>Click</b> or press <b>Space</b> to begin'}</p>`);
   renderTasks();
   if (Q.has('skipintro')) act();
   window.__story = { get state() { return { ...state, talked: { ...state.talked }, near }; }, talk, advance, choose, act, skip: () => { if (state.phase === 'intro') act(); },
