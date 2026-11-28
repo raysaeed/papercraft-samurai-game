@@ -51,7 +51,7 @@ const HERO_AT = [streetX(3) + 0.3, 3];
 
 const H = createHarness({ ground: C.ground, view: { pitch: 47, dist: 66, target: [2, 1.5, -6] }, bounds: { x0: -64, x1: 64, z0: -62, z1: 38 },
   play: true, walkArea: { x0: -20, x1: 24, z0: -26, z1: 8 }, camBox: { x0: -1, x1: 5, z0: -8, z1: -4 }, subject: HERO_AT,
-  light: { leak: '#9a5a2c' } });
+  light: { leak: '#9a5a2c' }, clickFolds: false });
 const { walk, flags } = H;
 
 // ---- 2. the printed ground -----------------------------------------------------------------------------------------

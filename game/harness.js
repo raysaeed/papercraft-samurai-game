@@ -10,6 +10,8 @@
 // frame), ?closer=1.3 (a frame taller than wide comes closer), ?safe=all|meta|tiktok|shorts (outline a vertical
 // platform's UI-safe area and its feed crops over the frame).
 // Formats, safe areas and what scales with them: references/formats.md.
+// Paper Samurai's copy: one change from the template, createHarness({ clickFolds: false }) keeps a click from folding
+// the world flat (a click on a web page is how the player gives it the keyboard).
 // In your own project: copy assets/lib/ (and assets/examples/ only if you import one) and this file, keep it as it is,
 // and map "papercraft/" in your page's import map to the folder that holds lib/ (the template's index.html maps it to ../../).
 import * as THREE from 'three';
@@ -88,7 +90,7 @@ export const MOODS = {
  */
 export function createHarness({ bounds = { x0: -64, x1: 64, z0: -62, z1: 38 }, ground = '#d9d2c2', view: view0 = {}, testView = { dist: 38, target: [3, 1.5, -6] },
   heroHeight = 3.6, light = {}, lens = {}, walk: walkOpts = { step: 0.75, radius: 0.6 }, moods = MOODS, play = false, focus = null, mood = null, stock = '#f7f0e2', walkArea = null, camBox = null,
-  size = null, aspect = null, subject = null, rotate = false, autoOpen = true, flapVoicing = null, roam = false, crossTurn = 24 } = {}) {
+  size = null, aspect = null, subject = null, rotate = false, autoOpen = true, flapVoicing = null, roam = false, crossTurn = 24, clickFolds = true } = {}) {
   const T0 = performance.now();
   // print costs by the scene line that asked for them: __papercraft.printStats() (and a console line when the build is
   // slow) says which pieces to print smaller (popup res), share (one print, many cards) or cut
@@ -603,7 +605,7 @@ export function createHarness({ bounds = { x0: -64, x1: 64, z0: -62, z1: 38 }, g
       view.tyaw = THREE.MathUtils.clamp(view.tyaw - e.movementX * 0.15, -12, 12);      // the world is filled where the camera
       view.tpitch = THREE.MathUtils.clamp(view.tpitch + e.movementY * 0.12, 40, 55);  // looks; never so low the far edge shows
     });
-    addEventListener('pointerup', () => { if (drag && drag.moved < 6 && autoOpen && !H.cameraController) setOpen(!up); drag = null; });
+    addEventListener('pointerup', () => { if (drag && drag.moved < 6 && autoOpen && clickFolds && !H.cameraController) setOpen(!up); drag = null; });
 
     // walking (?walk): WASD / arrows move the hero over the walk field; the camera follows and refits the shadow map.
     // Movement as the source game moves its player: velocity approaches the wanted one at a constant rate (a snappy

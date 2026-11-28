@@ -83,6 +83,7 @@ export function createStory(H, world) {
   const dialog = el('div', 'story-dialog'); dialog.hidden = true;
   const who = el('div', 'story-who', dialog), text = el('p', 'story-text', dialog), choices = el('div', 'story-choices', dialog), next = el('div', 'story-next', dialog, 'Space ▸');
   const card = el('div', 'story-card');
+  card.addEventListener('click', () => { if (state.phase === 'intro') act(); });
   const markers = Object.fromEntries(Object.keys(world.npcs).map((id) => [id, el('div', 'story-marker', document.body, '…')]));
   const esc = (s) => s.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
 
@@ -179,7 +180,7 @@ export function createStory(H, world) {
 
   // ---- start: the title card ----------------------------------------------------------------------------------------
   const I = SCRIPT.intro;
-  showCard(`<p class="story-kicker">Paper Samurai · Stage 1</p><h1>${I.title}</h1>${I.lines.map((t) => `<p>${esc(t)}</p>`).join('')}<p class="story-controls">${I.controls}</p><p class="story-start"><b>Space</b> to begin</p>`);
+  showCard(`<p class="story-kicker">Paper Samurai · Stage 1</p><h1>${I.title}</h1>${I.lines.map((t) => `<p>${esc(t)}</p>`).join('')}<p class="story-controls">${I.controls}</p><p class="story-start"><b>Click</b> or press <b>Space</b> to begin</p>`);
   renderTasks();
   if (Q.has('skipintro')) act();
   window.__story = { get state() { return { ...state, talked: { ...state.talked }, near }; }, talk, advance, choose, act, skip: () => { if (state.phase === 'intro') act(); },
