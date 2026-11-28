@@ -30,6 +30,7 @@ import { makeCard, boxFold, prismFold } from 'papercraft/lib/paperkit-3d.js';
 import { bridge } from 'papercraft/examples/built-ground.js';
 import { createLife } from 'papercraft/lib/paper-life.js';
 import { createHarness } from './harness.js';
+import { createStory } from './story.js';
 
 const { shade, mix, rgba, drawnPiece, fillLeaf, fillLimb } = P2;
 const D = P2.draw2;
@@ -299,6 +300,49 @@ const K = {
     g.fillStyle = ink('#e08a3a'); D.ell(g, -0.08, 0.5, 0.14, 0.12); D.ell(g, 0.14, 0.92, 0.09, 0.07); g.fillStyle = ink('#2a2420'); D.ell(g, 0.06, 0.24, 0.1, 0.08);
     g.fillStyle = ink(C.ink, 'print'); D.ell(g, 0.0, 0.86, 0.022, 0.03); D.ell(g, 0.13, 0.86, 0.022, 0.03);
   }, { w: 1.0, h: 1.2, name: 'cat' }),
+  // the story's people (cards, like every extra)
+  // Constable Mori: the new era's police in a navy Western uniform with brass buttons, a peaked cap, a sabre
+  police: () => drawnPiece((g, ink) => {
+    g.fillStyle = ink('#1e2638'); D.rect(g, -0.3, 0, 0.24, 1.0); D.rect(g, 0.06, 0, 0.24, 1.0);
+    g.fillStyle = ink('#24304a'); D.rect(g, -0.42, 0.9, 0.84, 1.1, 0.12); D.rect(g, -0.58, 1.1, 0.18, 0.85, 0.08); D.rect(g, 0.4, 1.1, 0.18, 0.85, 0.08);
+    g.fillStyle = ink('#e8c9a6'); D.ell(g, 0, 2.28, 0.27, 0.29); D.ell(g, -0.49, 1.08, 0.08, 0.08); D.ell(g, 0.49, 1.08, 0.08, 0.08);
+    g.fillStyle = ink('#1a2030'); D.rect(g, -0.3, 2.42, 0.6, 0.24, 0.04); D.rect(g, -0.36, 2.4, 0.72, 0.07, 0.03);
+    g.fillStyle = ink('#9aa0a8'); D.poly(g, [[0.34, 1.05], [0.42, 1.05], [0.47, 0.1], [0.41, 0.12]]);
+    g.fillStyle = ink('#d9b44a', 'print'); for (let k = 0; k < 4; k++) D.ell(g, 0, 1.15 + k * 0.2, 0.035, 0.035); D.rect(g, -0.08, 2.5, 0.16, 0.08);
+    g.fillStyle = ink(C.ink, 'print'); D.ell(g, -0.1, 2.3, 0.03, 0.035); D.ell(g, 0.1, 2.3, 0.03, 0.035); D.rect(g, -0.13, 2.16, 0.26, 0.04, 0.02);
+  }, { w: 1.4, h: 2.8, name: 'constable' }),
+  // the shrine priest: a white robe, pale blue hakama, a tall black court hat
+  priest: () => drawnPiece((g, ink) => {
+    g.fillStyle = ink('#8fb0c8'); D.poly(g, [[-0.45, 0], [0.45, 0], [0.36, 1.0], [-0.36, 1.0]]);
+    g.fillStyle = ink('#f4f0e6'); D.rect(g, -0.4, 0.9, 0.8, 1.0, 0.14); D.rect(g, -0.62, 1.0, 0.24, 0.8, 0.1); D.rect(g, 0.38, 1.0, 0.24, 0.8, 0.1);
+    g.fillStyle = ink('#ecd4b4'); D.ell(g, 0, 2.15, 0.26, 0.28);
+    g.fillStyle = ink('#1a1a1e'); D.poly(g, [[-0.2, 2.3], [0.2, 2.3], [0.15, 2.85], [-0.06, 2.9]]);
+    g.fillStyle = ink('#c9b06a'); D.rect(g, -0.06, 1.0, 0.12, 0.8);
+    g.fillStyle = ink(C.ink, 'print'); D.ell(g, -0.09, 2.15, 0.028, 0.02); D.ell(g, 0.09, 2.15, 0.028, 0.02); D.rect(g, -0.06, 2.02, 0.12, 0.025);
+  }, { w: 1.5, h: 3.0, name: 'priest' }),
+  // little Taro: a short striped kimono, a bowl haircut
+  child: () => drawnPiece((g, ink) => {
+    g.fillStyle = ink('#e8c9a6'); D.rect(g, -0.18, 0, 0.13, 0.45); D.rect(g, 0.05, 0, 0.13, 0.45);
+    g.fillStyle = ink('#5a7a9a'); D.poly(g, [[-0.32, 0.4], [0.32, 0.4], [0.28, 1.15], [-0.28, 1.15]]); g.fillStyle = ink('#c8452d'); D.rect(g, -0.3, 0.7, 0.6, 0.1);
+    g.fillStyle = ink('#f0d6b2'); D.ell(g, 0, 1.38, 0.24, 0.25); g.fillStyle = ink('#1a1210'); D.poly(g, [[-0.26, 1.38], [-0.22, 1.6], [0.22, 1.6], [0.26, 1.38], [0.12, 1.5], [-0.12, 1.5]]);
+    g.fillStyle = ink(shade('#5a7a9a', -0.3), 'print'); for (let k = 0; k < 4; k++) D.rect(g, -0.2 + k * 0.13, 0.42, 0.03, 0.72);
+    g.fillStyle = ink(C.ink, 'print'); D.ell(g, -0.08, 1.36, 0.03, 0.035); D.ell(g, 0.08, 1.36, 0.03, 0.035);
+  }, { w: 0.8, h: 1.7, name: 'child' }),
+  // the village notice board (kosatsu): two posts, a little roof, the new law posted on it
+  board: () => drawnPiece((g, ink) => {
+    g.fillStyle = ink(C.cedarDark); D.rect(g, -1.3, 0, 0.2, 2.6); D.rect(g, 1.1, 0, 0.2, 2.6);
+    g.fillStyle = ink(C.cedar); D.rect(g, -1.4, 1.0, 2.8, 1.3, 0.04);
+    g.fillStyle = ink(C.tile); D.poly(g, [[-1.75, 2.35], [1.75, 2.35], [1.35, 2.85], [-1.35, 2.85]]);
+    g.fillStyle = ink('#f4ecd8'); D.rect(g, -1.25, 1.12, 0.75, 1.05, 0.02); D.rect(g, -0.38, 1.12, 0.75, 1.05, 0.02); D.rect(g, 0.5, 1.2, 0.75, 0.95, 0.02);
+    g.fillStyle = ink(C.ink, 'print'); for (const x0 of [-1.15, -0.28, 0.6]) for (let k = 0; k < 6; k++) D.rect(g, x0 + k * 0.1, 1.25, 0.035, 0.8 - (k % 3) * 0.12);
+    g.fillStyle = ink(C.vermilion, 'print'); D.rect(g, -0.2, 1.2, 0.18, 0.18);
+  }, { w: 3.6, h: 3.0, name: 'notice board' }),
+  // a tea-house bench with a red felt cover and a tall red parasol
+  teaBench: () => drawnPiece((g, ink) => {
+    g.fillStyle = ink(C.cedarDark); D.rect(g, -1.1, 0, 0.12, 0.6); D.rect(g, 0.98, 0, 0.12, 0.6); D.rect(g, -0.04, 0, 0.08, 3.2);
+    g.fillStyle = ink(C.vermilion); D.rect(g, -1.25, 0.55, 2.5, 0.22, 0.04); D.poly(g, [[-1.6, 3.05], [0, 3.6], [1.6, 3.05], [0, 3.15]]);
+    g.fillStyle = ink(shade(C.vermilion, -0.3), 'print'); for (let k = -4; k <= 4; k++) D.poly(g, [[0, 3.58], [k * 0.37 - 0.02, 3.08], [k * 0.37 + 0.02, 3.08]]);
+  }, { w: 3.4, h: 3.7, name: 'tea bench' }),
 };
 
 // ---- 5. the samurai: a small 3D paper model (mechanisms.md section 12), facing +z -------------------------------------
@@ -405,25 +449,31 @@ const samurai = () => {
     card(side, 440 + i, { y: -0.8, z: behind(side, 0), ry: PROFILE, parent: sh, name: `arm ${i} side` });
     return sh;
   });
-  // the katana at the left hip, in profile: black lacquered scabbard sweeping back, the guard, the wrapped hilt forward
+  // the katana, carried upright beside the right hand as in the reference: a black lacquered scabbard with a pale
+  // chape at the tip, a gold guard, the dark wrapped hilt with its diamond pattern, a red cord hanging from the guard.
+  // A frontal card on the arm's pivot, just outside the sleeve (it rides the arm, never crosses it) and clear of the hat
   const katana = drawnPiece((gg, ink) => {
-    gg.fillStyle = ink('#1c1816'); D.poly(gg, [[-0.75, 0.0], [0.12, 0.34], [0.1, 0.45], [-0.78, 0.1]]);
-    gg.fillStyle = ink('#c9a24a'); D.ell(gg, 0.15, 0.41, 0.05, 0.11);
-    gg.fillStyle = ink('#2a2a3a'); D.poly(gg, [[0.18, 0.38], [0.55, 0.56], [0.52, 0.64], [0.16, 0.47]]);
-    gg.fillStyle = ink('#e8dcc0', 'print'); for (let k = 0; k < 4; k++) D.ell(gg, 0.24 + k * 0.085, 0.45 + k * 0.04, 0.024, 0.018);
-  }, { w: 1.9, h: 0.8, name: 'katana' });
-  const swordX = -(shoulderX + ext(armArt(kimono, 'arm')).x1 + 0.05);
-  card(katana, 450, { x: swordX, y: 0.78, z: 0.05, ry: PROFILE, name: 'katana' });
-  const hilt = drawnPiece((gg, ink) => { gg.fillStyle = ink('#1c1816'); D.poly(gg, [[-0.3, 0.0], [-0.06, 0.12], [-0.08, 0.2], [-0.32, 0.08]]); gg.fillStyle = ink('#c9a24a'); D.ell(gg, -0.05, 0.16, 0.06, 0.06); gg.fillStyle = ink('#1c1a22'); D.poly(gg, [[-0.02, 0.13], [0.2, 0.25], [0.17, 0.32], [-0.05, 0.2]]); gg.fillStyle = ink(cord); D.poly(gg, [[-0.12, 0.1], [-0.02, 0.12], [-0.1, -0.0], [-0.16, 0.0]]); gg.fillStyle = ink('#e8dcc0', 'print'); for (let k = 0; k < 3; k++) D.ell(gg, 0.03 + k * 0.06, 0.19 + k * 0.035, 0.018, 0.014); }, { w: 0.7, h: 0.36, name: 'hilt' });
-  card(hilt, 451, { x: -0.02, y: torsoY + 0.38, z: Z.face, name: 'hilt' });
+    gg.fillStyle = ink('#1c1816'); D.rect(gg, -0.05, 0.06, 0.1, 1.1, 0.04);
+    gg.fillStyle = ink('#d8cfb8'); D.rect(gg, -0.055, 0, 0.11, 0.1, 0.04);
+    gg.fillStyle = ink(cord); D.poly(gg, [[0.03, 1.12], [0.09, 1.1], [0.16, 0.7], [0.2, 0.5], [0.15, 0.48], [0.1, 0.72]]);
+    gg.fillStyle = ink('#c9a24a'); D.ell(gg, 0, 1.18, 0.12, 0.045);
+    gg.fillStyle = ink('#1c1a22'); D.rect(gg, -0.045, 1.21, 0.09, 0.36, 0.03);
+    gg.fillStyle = ink('#c9a24a'); D.rect(gg, -0.05, 1.55, 0.1, 0.05, 0.02);
+    gg.fillStyle = ink('#e8dcc0', 'print'); for (let k = 0; k < 5; k++) D.ell(gg, 0, 1.25 + k * 0.065, 0.022, 0.016);
+    gg.fillStyle = ink('#3a302a', 'print'); D.rect(gg, -0.05, 0.85, 0.1, 0.02);
+  }, { w: 0.5, h: 1.65, name: 'katana' });
+  const swordHand = arms[1], sleeveX = ext(armArt(kimono, 'arm')).x1;
+  const sword = card(katana, 450, { x: sleeveX + T + 0.06, y: -1.07, z: 0, parent: swordHand, name: 'katana' });
+  g.userData.sword = sword;
+  void torsoY;
   // the stride (motion.md section 8): legs linear in distance in the stance, eased in the swing; arms opposite, the
-  // sword-side arm swinging less (a hand near the hilt); the body bobs twice a stride
+  // sword arm swinging less (it carries the katana); the body bobs twice a stride
   const legLen = 0.97 * 1.25, stepLen = 1.15, R = stepLen / (2 * legLen);
   const leg = (ph, gait) => { const u = (ph / Math.PI) % 2, A = gait * R; if (u >= 1) return A * (3 - 2 * u); const e = u * u * (3 - 2 * u); return A * (2 * e - 1); };
   g.userData.stride = (walked, gait) => {
     const ph = walked / stepLen * Math.PI, l0 = leg(ph, gait), l1 = leg(ph + Math.PI, gait);
     legs[0].rotation.x = -l0; legs[1].rotation.x = -l1;
-    arms[0].rotation.x = l0 * 0.7 * 0.35; arms[1].rotation.x = l1 * 0.7;
+    arms[0].rotation.x = l0 * 0.7; arms[1].rotation.x = l1 * 0.7 * 0.3;
     body.position.y = Math.abs(Math.sin(ph)) * 0.04 * gait;
   };
   return g;
@@ -437,6 +487,7 @@ const keep = [], mark = (x, z, r) => keep.push([x, z, r]);
 const inPaddy = (x, z, m = 0) => PADDIES.some(([px, pz, w, d, a]) => { const dx = x - px, dz = z - pz, u = dx * Math.cos(a) + dz * Math.sin(a), v = -dx * Math.sin(a) + dz * Math.cos(a); return Math.abs(u) < w / 2 + m && Math.abs(v) < d / 2 + m; });
 const free = (x, z, m = 0) => streamDist(x, z) > 3.6 + m && streetDist(x, z) > 2.0 + m && !inPaddy(x, z, m) && keep.every(([a, b, r]) => Math.hypot(x - a, z - b) > r + m);
 const LIFE = { critters: [], flowers: [] };
+const STORY = { npcs: {}, sword: null, hero: null, board: null, shrine: SHRINE };
 
 // the street crossing: a built wooden bridge with railed sides, the hero walks over it
 let bz = -20; for (let z = -40; z < 10; z += 0.1) if (Math.sign(streetX(z) - streamX(z)) !== Math.sign(streetX(z + 0.1) - streamX(z + 0.1))) { bz = z; break; }
@@ -482,18 +533,30 @@ if (flags.TEST) {
     popup(null, null, { node, height: 4, x, z, yaw: -0.15, solid: 2.4 }); mark(x, z, 3); }
   // Meiji signs: a rickshaw waiting on the street, telegraph poles along it
   { const z = -3.5, x = streetX(z) + 2.6; popup(...K.rickshaw(), { x, z, yaw: 0.4 }); mark(x, z, 2.2); }
+  // the story's people stand where the story needs them (story.js talks to them): the constable at the notice board,
+  // Okiku at her tea bench, old Genzo by the paddies, little Taro by the street, the priest before the shrine
+  // the nearest clear ground to where a piece is wanted (rings outward, the same free() test as the scenery), so a
+  // story prop never lands inside a house when the layout moves
+  const spot = (x0, z0, r) => { for (let rr = 0; rr <= 10; rr += 0.5) for (let k = 0, n = Math.max(1, Math.round(rr * 4)); k < n; k++) {
+    const a = k / n * 6.283, x = x0 + Math.cos(a) * rr, z = z0 + Math.sin(a) * rr; if (free(x, z, r)) return [x, z]; } return [x0, z0]; };
+  const npc = (id, kind, x0, z0, o = {}) => { const [x, z] = o.exact ? [x0, z0] : spot(x0, z0, 0.6); const h = popup(...K[kind](), { x, z, yaw: o.yaw ?? 0, scale: o.scale ?? 1, solid: 0.45 }); STORY.npcs[id] = h; mark(x, z, o.keep ?? 1.4); return h; };
+  { const [x, z] = spot(streetX(-12) + 3.2, -12, 1.6); popup(...K.board(), { x, z, yaw: -0.25 }); mark(x, z, 2.2); npc('mori', 'police', x + 2.2, z + 1.2, { scale: 1.25 }); STORY.board = [x, z]; }
+  { const [x, z] = spot(streetX(-6) + 3.4, -6, 1.2); popup(...K.teaBench(), { x, z, yaw: -0.15 }); mark(x, z, 2.2); npc('okiku', 'woman', x - 1.6, z + 1.0, { scale: 1.1 }); }
+  npc('genzo', 'farmer', 21, -16.5, { scale: 1.2 });
+  npc('taro', 'child', streetX(-2.2) - 2.9, -2.2, { scale: 1.2 });
+  npc('priest', 'priest', SHRINE.x, SHRINE.z - 2.0, { scale: 1.2, exact: true });
   for (const z of [-8, -24, -38]) { const x = streetX(z) + 2.6 * (z === -24 ? -1 : 1); if (free(x, z, 0)) { popup(...K.telegraph(), { x, z, cross: true }); mark(x, z, 1); } }
   // lanterns, barrels, a well, the villagers, a cat
   for (const z of [-1, -13, -26]) { const x = streetX(z) - 2.4; if (free(x, z, 0)) { H.glowing(popup(...K.lantern(), { x, z, cross: true }).group); H.lamp(x, 3, z, 0.8, 8); mark(x, z, 0.8); } }
-  { const z = -7.5, x = streetX(z) + 3.2; if (free(x, z, 0)) { popup(...K.barrels(), { x, z, yaw: -0.2 }); mark(x, z, 1.5); } }
+  { const z = -17.5, x = streetX(z) + 3.0; if (free(x, z, 0)) { popup(...K.barrels(), { x, z, yaw: -0.2 }); mark(x, z, 1.5); } }
   { const z = -14, x = streetX(z) + 4.2; if (free(x, z, 0)) { popup(...K.well(), { x, z, yaw: -0.3, scale: 1.3, solid: 1.1 }); mark(x, z, 1.8); } }
-  for (const [kind, z, dx] of [['woman', -9, -1.0], ['farmer', -18, 1.3], ['woman', -30, 0.8]]) { const x = streetX(z) + dx; LIFE.critters.push([popup(...K[kind](), { x, z, yaw: (rnd() - 0.5) * 0.4 }), 'graze']); }
+  { const z = -30, x = streetX(z) + 0.8; LIFE.critters.push([popup(...K.woman(), { x, z, yaw: (rnd() - 0.5) * 0.4 }), 'graze']); }
   { const z = -4.5, x = streetX(-4.5) - 3.6; LIFE.critters.push([popup(...K.cat(), { x, z }), 'pet']); }
   // the paddies' racks and their farmer
   for (const [dx, dz] of [[-1, -4.5], [4, 4.2]]) { const x = PADDIES[0][0] + dx, z = PADDIES[0][1] + dz; popup(...K.rack(), { x, z, yaw: 0.1 }); mark(x, z, 3); }
   { const x = PADDIES[1][0] - 6.5, z = PADDIES[1][1] + 1; popup(...K.fence(), { x, z, yaw: -0.4 }); mark(x, z, 2.8); }
   // the hero, on the street, lower right
-  { const doll = samurai(), hero = popup(null, null, { node: doll, height: 3.1, x: HERO_AT[0], z: HERO_AT[1], sway: 0.2, scale: 1.25 }); H.setHero(hero, { stride: doll.userData.stride }); mark(HERO_AT[0], HERO_AT[1], 2.4); }
+  { const doll = samurai(), hero = popup(null, null, { node: doll, height: 3.1, x: HERO_AT[0], z: HERO_AT[1], sway: 0.2, scale: 1.25 }); H.setHero(hero, { stride: doll.userData.stride }); mark(HERO_AT[0], HERO_AT[1], 2.4); STORY.sword = doll.userData.sword; STORY.hero = hero; }
 
   // the fill: woods (high), groups (middle), clearings (low), seeded per cell so every frame shape sees the same world
   const cellSeed = (gx, gz, salt) => (Math.imul(Math.round(gx * 10), 73856093) ^ Math.imul(Math.round(gz * 10), 19349663) ^ Math.imul(salt, 83492791)) >>> 0;
@@ -549,3 +612,4 @@ if (!flags.TEST) {
 }
 
 H.start();
+if (!flags.TEST) createStory(H, STORY);

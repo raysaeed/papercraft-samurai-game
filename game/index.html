@@ -10,6 +10,43 @@
   canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
   .hint { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); font: italic 14px/1.3 Georgia, 'Times New Roman', serif;
           color: #fff6e4; opacity: .85; letter-spacing: .03em; pointer-events: none; text-shadow: 0 1px 3px #3a2416; }
+  .hint { display: none; }
+  /* the story's paper: cream cardstock with a faint fibre, a warm cut-edge shadow, ink text */
+  :root { --card: #f3ead6; --card-edge: #d9c9a8; --ink: #2a1d14; --muted: #6b5640; --red: #b8402c; --indigo: #2d4a72;
+          --serif: 'Hiragino Mincho ProN', 'Yu Mincho', 'Noto Serif JP', Georgia, 'Times New Roman', serif; }
+  .story-card, .story-dialog, .story-tasks, .story-prompt {
+    background: var(--card); color: var(--ink); font-family: var(--serif);
+    background-image: radial-gradient(rgba(120, 90, 50, .07) 1px, transparent 1px), linear-gradient(180deg, rgba(255,255,255,.35), rgba(0,0,0,.03));
+    background-size: 5px 5px, 100% 100%; border: 1px solid var(--card-edge); border-radius: 3px;
+    box-shadow: 0 1px 0 #fffaf0 inset, 2px 4px 0 rgba(90, 55, 25, .22), 0 14px 30px -12px rgba(40, 20, 5, .55); }
+  .story-card { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(560px, calc(100% - 32px));
+    padding: 34px 38px 28px; z-index: 20; text-align: center; }
+  .story-card h1 { margin: 4px 0 18px; font-size: 34px; letter-spacing: .04em; font-weight: 600; }
+  .story-card p { margin: 0 0 12px; font-size: 17px; line-height: 1.55; }
+  .story-kicker { font-size: 12px !important; letter-spacing: .22em; text-transform: uppercase; color: var(--red); }
+  .story-controls { color: var(--muted); font-size: 14px !important; margin-top: 18px !important; }
+  .story-start b, .story-prompt b, .story-next { color: var(--red); }
+  .story-dialog { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); width: min(680px, calc(100% - 32px));
+    padding: 16px 22px 14px; z-index: 15; }
+  .story-who { font-size: 13px; letter-spacing: .14em; text-transform: uppercase; color: var(--red); margin-bottom: 6px; }
+  .story-who.hero { color: var(--indigo); }
+  .story-text { margin: 0; font-size: 18px; line-height: 1.5; }
+  .story-next { text-align: right; font-size: 13px; margin-top: 6px; }
+  .story-choices { display: grid; gap: 8px; margin-top: 12px; }
+  .story-choices button { font: 16px var(--serif); text-align: left; color: var(--ink); background: #fbf5e8; border: 1px solid var(--card-edge);
+    border-radius: 3px; padding: 9px 12px; cursor: pointer; box-shadow: 1px 2px 0 rgba(90, 55, 25, .15); }
+  .story-choices button:hover, .story-choices button:focus-visible { border-color: var(--red); outline: none; }
+  .story-choices b { color: var(--red); margin-right: 6px; }
+  .story-tasks { position: fixed; left: 16px; top: 16px; padding: 12px 16px 10px; z-index: 10; min-width: 230px; }
+  .story-tasks h2 { margin: 0 0 6px; font-size: 13px; letter-spacing: .16em; text-transform: uppercase; color: var(--red); font-weight: 600; }
+  .story-tasks ul { margin: 0; padding: 0 0 0 18px; font-size: 15px; line-height: 1.6; }
+  .story-tasks li.done { color: var(--muted); text-decoration: line-through; text-decoration-color: rgba(107, 86, 64, .6); }
+  .story-prompt { position: fixed; left: 50%; bottom: 26px; transform: translateX(-50%); padding: 8px 16px; font-size: 16px; z-index: 12; }
+  .story-marker { position: fixed; transform: translate(-50%, -100%); z-index: 9; pointer-events: none; font: 700 18px/1 var(--serif);
+    color: var(--ink); background: var(--card); border: 1px solid var(--card-edge); border-radius: 12px; padding: 1px 8px 6px;
+    box-shadow: 1px 2px 0 rgba(90, 55, 25, .25); }
+  .story-marker.ready { color: #fff; background: var(--red); border-color: #8a2a1c; }
+  [hidden] { display: none !important; }
 </style>
 <!-- "papercraft/" points at the skill's assets folder (lib/ and examples/) -->
 <script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js", "papercraft/": "../skills/papercraft/assets/" } }</script>

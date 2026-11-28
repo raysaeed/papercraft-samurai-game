@@ -1,0 +1,187 @@
+// Paper Samurai, stage 1: "The Sword Ban". Autumn of the ninth year of Meiji (1876): a new law forbids anyone but
+// soldiers and police to carry swords. The ronin Hayato comes home with his father's katana and must decide, before
+// sundown, what to do with it.
+//
+// The story runs on top of the papercraft harness: it reads where the hero stands each fixed step, offers a talk prompt
+// near the village's people, shows paper dialogue cards, keeps a small task list, moves the light from afternoon to
+// dusk as the day goes on, and plays one of three endings. Movement keys are held back while a card is open.
+// Test hook: window.__story (state, talk(id), advance(), choose(n), skip()).
+
+const SCRIPT = {
+  intro: {
+    title: 'The Sword Ban',
+    lines: [
+      'Autumn, the ninth year of Meiji. 1876.',
+      'A new law forbids anyone but soldiers and police to carry a sword.',
+      'After years on the road, the ronin Hayato comes home to the village of his birth, his father’s katana in his hand.',
+    ],
+    controls: 'Arrow keys or WASD to walk · Space to talk',
+  },
+  mori: [
+    ['Constable Mori', 'Halt. You there, with the sword.'],
+    ['Constable Mori', 'Read the board. By order of the Council of State, no one may wear a sword in public but soldiers and police.'],
+    ['Hayato', 'This was my father’s.'],
+    ['Constable Mori', 'Then it is a fine thing to remember him by. Bring it to me before sundown and I’ll write you a receipt. Walk out of this village wearing it, and I will have to stop you.'],
+  ],
+  moriAgain: [['Constable Mori', 'Before sundown, ronin. I’ll be here.']],
+  okiku: [
+    ['Okiku', 'Hayato? Little Hayato from the house by the bridge? Look at you, hiding under that hat.'],
+    ['Okiku', 'Your father sat on my bench every morning and drank his tea slowly, as if the world would wait for him.'],
+    ['Okiku', 'It doesn’t wait any more. There’s a telegraph wire over the street now, and they say the railway will reach the next valley in a few years.'],
+    ['Okiku', 'Whatever you decide about that sword, decide it before the lanterns are lit.'],
+  ],
+  okikuAgain: [['Okiku', 'The tea is still hot, if you want it.']],
+  genzo: [
+    ['Genzō', 'The harvest’s in. A good year, if the tax men leave us any of it. They want coin now, not rice.'],
+    ['Genzō', 'Your father stood between this village and the bandits in the bad years. Nobody here has forgotten that.'],
+    ['Genzō', 'But the bandits are gone, and the lord’s castle is a schoolhouse. A sword can’t plant rice, Hayato.'],
+  ],
+  genzoAgain: [['Genzō', 'Go on. The light won’t last.']],
+  taro: [
+    ['Taro', 'Is that a real katana? Can I see the blade?'],
+    ['Hayato', 'A blade is not for looking at.'],
+    ['Taro', 'My teacher says the samurai are finished. Are you finished?'],
+    ['Hayato', '…I don’t know yet.'],
+  ],
+  taroAgain: [['Taro', 'If you keep it, will you teach me?']],
+  priestEarly: [['Priest', 'The board by the bridge has news for you. Read it first, then come back to me.']],
+  priestListen: [['Priest', 'Walk through the village before you choose. Listen to it. Then come back.']],
+  priest: [
+    ['Priest', 'So. The sword, or the road.'],
+    ['Priest', 'Your father brought that blade here to be blessed, the year you were born. The kami remember it.'],
+    ['Priest', 'Choose, Hayato. The sun is going down.'],
+  ],
+  choices: [
+    ['Lay the sword before the shrine', 'offering'],
+    ['Give it to Constable Mori', 'newera'],
+    ['Keep it and leave tonight', 'road'],
+  ],
+  endings: {
+    offering: { title: 'The Offering', light: 2, text: [
+      'Hayato set his father’s katana before the shrine. He bowed twice, clapped twice, and bowed once more.',
+      'The priest lit the lanterns. For the first time in years Hayato walked the village street with empty hands, and found them lighter than he remembered.' ] },
+    newera: { title: 'The New Era', light: 2, text: [
+      'At the notice board, Constable Mori wrote out a receipt in careful characters and took the sword in both hands.',
+      'Hayato folded the paper into his sleeve. Down the valley the telegraph line hummed with the news of a country that no longer needed men like him. Okiku poured him tea. It was still hot.' ] },
+    road: { title: 'The Road', light: 3, text: [
+      'Hayato wrapped the katana in a length of indigo cloth and left by the north road as the lanterns came on.',
+      'Behind him the village lights grew small. Ahead, the road went on, as roads do, to places the new law had not reached yet.',
+      'To be continued…' ] },
+  },
+};
+const NAMES = { mori: 'Constable Mori', okiku: 'Okiku', genzo: 'Genzō', taro: 'Taro', priest: 'the priest' };
+const VILLAGE = ['okiku', 'genzo', 'taro'];
+const MOVE = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
+
+export function createStory(H, world) {
+  const Q = new URLSearchParams(location.search);
+  const state = { phase: 'intro', talked: {}, line: 0, lines: null, who: null, ending: null, light: 0, lightNow: 0 };
+  // ---- the paper UI ---------------------------------------------------------------------------------------------------
+  const el = (tag, cls, parent = document.body, html = '') => { const e = document.createElement(tag); if (cls) e.className = cls; e.innerHTML = html; parent.appendChild(e); return e; };
+  const tasks = el('div', 'story-tasks');
+  const prompt = el('div', 'story-prompt'); prompt.hidden = true;
+  const dialog = el('div', 'story-dialog'); dialog.hidden = true;
+  const who = el('div', 'story-who', dialog), text = el('p', 'story-text', dialog), choices = el('div', 'story-choices', dialog), next = el('div', 'story-next', dialog, 'Space ▸');
+  const card = el('div', 'story-card');
+  const markers = Object.fromEntries(Object.keys(world.npcs).map((id) => [id, el('div', 'story-marker', document.body, '…')]));
+  const esc = (s) => s.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+
+  const heard = () => VILLAGE.filter((id) => state.talked[id]).length;
+  function renderTasks() {
+    const t = (done, s) => `<li class="${done ? 'done' : ''}">${s}</li>`;
+    const ready = state.talked.mori && heard() >= 2;
+    tasks.innerHTML = `<h2>Before sundown</h2><ul>${t(state.talked.mori, 'Read the notice at the board')}${t(heard() >= 2, `Listen to the village (${Math.min(heard(), 3)}/3)`)}${t(!!state.ending, ready ? 'Go to the shrine and choose' : 'Then go to the shrine')}</ul>`;
+  }
+  function showCard(html) { card.innerHTML = html; card.hidden = false; }
+
+  // ---- holding the hero still while a card is open ----------------------------------------------------------------
+  const busy = () => state.phase !== 'play';
+  const release = () => { for (const code of MOVE) dispatchEvent(new KeyboardEvent('keyup', { code, key: code })); };
+  addEventListener('keydown', (e) => {
+    if (busy() && MOVE.includes(e.code)) { e.stopImmediatePropagation(); e.preventDefault(); }
+    if (e.repeat) return;
+    if (e.code === 'Space' || e.code === 'Enter' || e.code === 'KeyE') { e.preventDefault(); act(); }
+    else if (state.phase === 'choice' && /^Digit[1-3]$/.test(e.code)) choose(Number(e.code.slice(5)));
+    else if (state.phase === 'ending' && e.code === 'KeyR') location.reload();
+  }, true);
+
+  // ---- talking ---------------------------------------------------------------------------------------------------
+  let near = null;
+  function say(id, lines) { state.phase = 'dialog'; state.who = id; state.lines = lines; state.line = 0; release(); prompt.hidden = true; showLine(); }
+  function showLine() {
+    const [name, line] = state.lines[state.line];
+    who.textContent = name; who.className = 'story-who' + (name === 'Hayato' ? ' hero' : '');
+    text.textContent = line; choices.innerHTML = ''; next.hidden = false; dialog.hidden = false;
+  }
+  function talk(id) {
+    const first = !state.talked[id];
+    if (id === 'priest') {
+      if (!state.talked.mori) return say(id, SCRIPT.priestEarly);
+      if (heard() < 2) return say(id, SCRIPT.priestListen);
+      return say(id, SCRIPT.priest);
+    }
+    say(id, first ? SCRIPT[id] : SCRIPT[id + 'Again']);
+  }
+  function advance() {
+    if (state.line < state.lines.length - 1) { state.line++; showLine(); return; }
+    const id = state.who;
+    if (id === 'priest' && state.lines === SCRIPT.priest) {           // the choice
+      state.phase = 'choice'; next.hidden = true; text.textContent = 'What will you do with your father’s sword?';
+      who.textContent = 'Hayato'; who.className = 'story-who hero';
+      choices.innerHTML = SCRIPT.choices.map(([label], i) => `<button type="button" data-n="${i + 1}"><b>${i + 1}</b> ${esc(label)}</button>`).join('');
+      return;
+    }
+    if (SCRIPT[id] === state.lines) { state.talked[id] = true; state.light = Math.min(1.6, 0.4 * Object.keys(state.talked).length); }
+    dialog.hidden = true; state.phase = 'play'; renderTasks();
+  }
+  choices.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) choose(Number(b.dataset.n)); });
+  function choose(n) {
+    if (state.phase !== 'choice') return;
+    const [, key] = SCRIPT.choices[n - 1], end = SCRIPT.endings[key];
+    state.ending = key; state.phase = 'ending'; dialog.hidden = true; state.light = end.light; renderTasks();
+    if (key !== 'road' && world.sword) {
+      world.sword.visible = false;
+      if (key === 'offering') {                                        // the katana laid before the shrine hall
+        const s = world.sword.clone(); s.visible = true; s.scale.setScalar(1.25);
+        s.rotation.set(-Math.PI / 2, 0, Math.PI / 2 + 0.2); s.position.set(world.shrine.x + 0.6, 0.06, world.shrine.z - 3.2);
+        H.scene.add(s);
+      }
+    }
+    setTimeout(() => showCard(`<p class="story-kicker">Ending</p><h1>${esc(end.title)}</h1>${end.text.map((t) => `<p>${esc(t)}</p>`).join('')}<p class="story-controls">Press R to play again</p>`), 1800);
+  }
+  function act() {
+    if (state.phase === 'intro') { card.hidden = true; state.phase = 'play'; renderTasks(); return; }
+    if (state.phase === 'dialog') return advance();
+    if (state.phase === 'play' && near) talk(near);
+  }
+
+  // ---- every fixed step: who is near, the markers over their heads, the light -------------------------------------
+  const v = new H.THREE.Vector3();
+  const mix = (x) => { if (x < 1) H.mixMood('day', 'golden', x); else if (x < 2) H.mixMood('golden', 'dusk', x - 1); else H.mixMood('dusk', 'night', Math.min(1, x - 2)); };
+  H.onStep((t, dt) => {
+    const hp = world.hero.group.position;
+    let best = null, bestD = 3.4;
+    for (const [id, h] of Object.entries(world.npcs)) { const p = h.group.position, d = Math.hypot(p.x - hp.x, p.z - hp.z); if (d < bestD) { bestD = d; best = id; } }
+    near = best;
+    prompt.hidden = !(state.phase === 'play' && near);
+    if (near) prompt.innerHTML = `<b>Space</b> talk to ${esc(NAMES[near])}`;
+    const r = H.renderer.domElement.getBoundingClientRect();
+    for (const [id, h] of Object.entries(world.npcs)) {
+      const m = markers[id], hide = state.talked[id] || state.phase === 'ending' || (id === 'priest' && !(state.talked.mori && heard() >= 2));
+      v.copy(h.group.position); v.y += 4.2; v.project(H.camera);
+      m.hidden = hide || v.z > 1;
+      if (!m.hidden) { m.style.left = `${r.left + (v.x + 1) / 2 * r.width}px`; m.style.top = `${r.top + (1 - v.y) / 2 * r.height}px`; m.classList.toggle('ready', id === 'priest'); }
+    }
+    const target = state.light;
+    if (Math.abs(state.lightNow - target) > 1e-3) { state.lightNow += Math.sign(target - state.lightNow) * Math.min(Math.abs(target - state.lightNow), dt * 0.35); mix(state.lightNow); }
+  });
+  H.onRestart(() => { if (state.lightNow > 0) mix(state.lightNow); });
+
+  // ---- start: the title card ----------------------------------------------------------------------------------------
+  const I = SCRIPT.intro;
+  showCard(`<p class="story-kicker">Paper Samurai · Stage 1</p><h1>${I.title}</h1>${I.lines.map((t) => `<p>${esc(t)}</p>`).join('')}<p class="story-controls">${I.controls}</p><p class="story-start"><b>Space</b> to begin</p>`);
+  renderTasks();
+  if (Q.has('skipintro')) act();
+  window.__story = { get state() { return { ...state, talked: { ...state.talked }, near }; }, talk, advance, choose, act, skip: () => { if (state.phase === 'intro') act(); },
+    where: () => Object.fromEntries(Object.entries(world.npcs).map(([id, h]) => [id, [+h.group.position.x.toFixed(1), +h.group.position.z.toFixed(1)]])) };
+}
