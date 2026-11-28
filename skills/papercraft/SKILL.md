@@ -353,6 +353,11 @@ otherwise):
 - **Clock, fps, build cost:** clamp the real-time step to [0, 0.05] s (a negative step runs every spring
   backwards); measure fps in the live loop, never by timing `step()`; a print costs pixels times layers (most 2-8 ms,
   a big many-layered one 50-100 ms: `three-js.md` sections 8-10, `web-2d.md` section 3).
+- **No GPU (cloud machines, CI):** the 3D template still builds in ~6 s, but Chrome draws each frame in software
+  (~2.5 s a frame): launch it with `--use-angle=swiftshader --enable-unsafe-swiftshader`, wait for
+  `__papercraft.ready` on a timer (never per animation frame), and capture with `restart(); step(T)`. If the
+  network blocks cdn.jsdelivr.net, serve three.js locally (`npm pack three@0.187.0`, copy `build/three.module.js`
+  and `build/three.core.js`, point the import map's `"three"` at the copy). Details: `NOTES.md` at the repo root.
 - **Taste comes from a human.** Metrics and critics push toward more (more bob, more sound, more detail); the owner
   of the source project kept asking for calmer, quieter, subtler in the game. When in doubt there, take something
   away. Calm is not empty: the same owner rejected a film for a small, sparse, slow scene and asked for "a dynamic

@@ -597,7 +597,10 @@ def main():
                 deadline = time.monotonic() + 300.0
                 while time.monotonic() < deadline and len(errors) == e0:
                     try:
-                        pg.wait_for_function(f'{hk} && {hk}.ready', timeout=300)
+                        # poll on a timer, not per animation frame: without a GPU (a cloud machine, CI) one frame of
+                        # the 3D template takes ~2.5 s in software, so a frame-polled check with a short timeout
+                        # never runs and the page reads as "never ready" although it built in seconds
+                        pg.wait_for_function(f'{hk} && {hk}.ready', polling=250, timeout=3000)
                         ready = True
                         break
                     except Exception:
