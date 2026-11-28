@@ -26,7 +26,7 @@
 // BANNED   the countryside example's palette, river formula, cottages and critters; anything glossy; Edo clichés with
 //          no Meiji sign.
 import * as P2 from 'papercraft/lib/paperkit-2d.js';
-import { makeCard, boxFold } from 'papercraft/lib/paperkit-3d.js';
+import { makeCard, boxFold, prismFold } from 'papercraft/lib/paperkit-3d.js';
 import { bridge } from 'papercraft/examples/built-ground.js';
 import { createLife } from 'papercraft/lib/paper-life.js';
 import { createHarness } from './harness.js';
@@ -321,21 +321,23 @@ const samurai = () => {
   }, pts);
   // a wandering ronin: a wide straw hat (kasa) shading the eyes, long wild hair streaming in the wind, a worn brown
   // travelling kimono over an ochre robe, dark hakama, a katana with a dark hilt and a red cord
-  const kimono = '#5e4c3a', kimonoSide = '#524232', robe = '#c9a46a', collar = '#f2ead8', hakama = '#3a3028', skin = '#f0d6b2', hair = '#1a1210', cord = '#b8322a';
+  const kimono = '#7a6a50', kimonoSide = '#6a5c46', robe = '#cfa864', chest = '#f2ecdf', collar = '#efe4cc', hakama = '#4e4436', skin = '#e8c49a', hair = '#14100c', cord = '#c0302a', wrap = '#3a5a8c';
   const Z = { hair: 0.16, face: 0.08, kimono: 0, legs: -0.16 };
-  // the torso: the kimono front, white under-collar crossed left over right, a dark obi, the hakama's top with its stripes
+  // the torso: a big loose olive-brown cloak open over an ochre kimono, white cloth at the chest, a dark sash, the
+  // hakama below; dark lapel edges and a mended patch
   const front = drawnPiece((gg, ink) => {
-    gg.fillStyle = ink(kimono); D.rect(gg, -0.4, 0, 0.8, 1.3, 0.2);
-    gg.fillStyle = ink(hakama); D.rect(gg, -0.41, 0, 0.82, 0.42, 0.1);
-    gg.fillStyle = ink('#3a2418'); D.rect(gg, -0.41, 0.4, 0.82, 0.13);
-    gg.fillStyle = ink(robe); D.poly(gg, [[-0.26, 1.3], [0.26, 1.3], [0.04, 0.56], [-0.04, 0.56]]);
-    gg.fillStyle = ink(collar); D.poly(gg, [[-0.26, 1.3], [-0.17, 1.3], [0.02, 0.62], [-0.04, 0.6]]); D.poly(gg, [[0.26, 1.3], [0.17, 1.3], [0.0, 0.72], [0.05, 0.68]]);
-    gg.fillStyle = ink(shade(kimono, -0.3), 'print'); D.rect(gg, 0.2, 0.75, 0.13, 0.15, 0.02); D.rect(gg, -0.36, 0.62, 0.02, 0.6); D.rect(gg, 0.34, 0.62, 0.02, 0.6);
-    gg.fillStyle = ink(shade(kimono, 0.15), 'print'); for (let k = 0; k < 3; k++) D.rect(gg, 0.21, 0.78 + k * 0.045, 0.11, 0.012);
+    gg.fillStyle = ink(kimono); D.poly(gg, [[-0.42, 0], [0.42, 0], [0.4, 1.12], [0.3, 1.3], [-0.3, 1.3], [-0.4, 1.12]]);
+    gg.fillStyle = ink(hakama); D.rect(gg, -0.42, 0, 0.84, 0.4, 0.08);
+    gg.fillStyle = ink('#2e241a'); D.rect(gg, -0.42, 0.38, 0.84, 0.12);
+    gg.fillStyle = ink(robe); D.poly(gg, [[-0.28, 1.3], [0.28, 1.3], [0.06, 0.5], [-0.06, 0.5]]);
+    gg.fillStyle = ink(chest); D.poly(gg, [[-0.13, 1.18], [0.13, 1.18], [0.09, 0.95], [0.0, 0.82], [-0.09, 0.95]]);
+    gg.fillStyle = ink(shade(kimono, -0.28)); D.poly(gg, [[-0.3, 1.3], [-0.22, 1.3], [0.02, 0.5], [-0.04, 0.5]]); D.poly(gg, [[0.3, 1.3], [0.22, 1.3], [-0.02, 0.5], [0.04, 0.5]]);
+    gg.fillStyle = ink(shade(kimono, -0.3), 'print'); D.rect(gg, 0.24, 0.62, 0.12, 0.14, 0.02); D.rect(gg, -0.38, 0.55, 0.02, 0.5);
+    gg.fillStyle = ink(shade(kimono, 0.18), 'print'); for (let k = 0; k < 3; k++) D.rect(gg, 0.25, 0.65 + k * 0.04, 0.1, 0.012);
   }, { w: 0.86, h: 1.32, name: 'kimono' });
   const torsoY = 0.78, tx = ext(front), torsoTop = torsoY + tx.y1;
   card(front, 401, { y: torsoY, z: Z.kimono, back: plain(shade(kimono, -0.06)), name: 'kimono' });
-  const sidePiece = drawnPiece((gg, ink) => { gg.fillStyle = ink(kimonoSide); D.rect(gg, -0.24, 0, 0.48, 1.26, 0.18); gg.fillStyle = ink(hakama); D.rect(gg, -0.24, 0, 0.48, 0.42, 0.1); gg.fillStyle = ink('#3a2418'); D.rect(gg, -0.24, 0.4, 0.48, 0.13); }, { w: 0.55, h: 1.3, name: 'kimono side' });
+  const sidePiece = drawnPiece((gg, ink) => { gg.fillStyle = ink(kimonoSide); D.rect(gg, -0.24, 0, 0.48, 1.26, 0.18); gg.fillStyle = ink(hakama); D.rect(gg, -0.24, 0, 0.48, 0.42, 0.1); gg.fillStyle = ink('#2e241a'); D.rect(gg, -0.24, 0.4, 0.48, 0.13); }, { w: 0.55, h: 1.3, name: 'kimono side' });
   const TORSO = 0.32, sideZ = behind(sidePiece, Z.kimono);
   card(sidePiece, 402, { y: 0.8, z: sideZ, ry: PROFILE, name: 'kimono side', cut: band(sidePiece[0], Z.kimono - T / 2 - GAP - TORSO - sideZ, 9, 0) });
   // legs: wide hakama legs with white tabi and straw sandals, on hip pivots a layer behind the kimono
@@ -353,12 +355,12 @@ const samurai = () => {
   // head printed with hair; its profile trimmed between the collar and the hair cap
   const face = drawnPiece((gg, ink) => {
     gg.fillStyle = ink(skin); D.ell(gg, 0, 0.38, 0.35, 0.38);
-    gg.fillStyle = ink(hair); D.poly(gg, [[-0.34, 0.5], [-0.3, 0.72], [0.3, 0.72], [0.35, 0.48], [0.22, 0.58], [0.14, 0.46], [0.04, 0.6], [-0.08, 0.45], [-0.18, 0.58]]);
-    gg.fillStyle = ink(rgba('#3a2010', 0.35), 'print'); D.rect(gg, -0.36, 0.3, 0.72, 0.18);
-    gg.fillStyle = ink(hair, 'print'); D.rect(gg, -0.21, 0.43, 0.14, 0.045, 0.02); D.rect(gg, 0.07, 0.43, 0.14, 0.045, 0.02);
-    gg.fillStyle = ink('#1e140e', 'print'); D.ell(gg, -0.13, 0.36, 0.04, 0.045); D.ell(gg, 0.13, 0.36, 0.04, 0.045);
-    gg.fillStyle = ink('#8a4a32', 'print'); D.rect(gg, -0.07, 0.17, 0.14, 0.03, 0.015);
-    gg.fillStyle = ink('#9a7a5a', 'print'); for (let k = 0; k < 14; k++) D.ell(gg, -0.16 + (k % 7) * 0.053, 0.08 + Math.floor(k / 7) * 0.05, 0.012, 0.012);
+    gg.fillStyle = ink(hair); D.poly(gg, [[-0.35, 0.44], [-0.3, 0.72], [0.3, 0.72], [0.35, 0.42], [0.24, 0.52], [0.16, 0.38], [0.06, 0.54], [-0.06, 0.4], [-0.16, 0.54], [-0.26, 0.4]]);
+    gg.fillStyle = ink(rgba('#2a1608', 0.4), 'print'); D.rect(gg, -0.36, 0.3, 0.72, 0.2);
+    gg.fillStyle = ink('#1e140e', 'print'); D.rect(gg, -0.2, 0.36, 0.13, 0.04, 0.02); D.rect(gg, 0.07, 0.36, 0.13, 0.04, 0.02);
+    gg.fillStyle = ink('#7a3a26', 'print'); D.rect(gg, -0.08, 0.15, 0.16, 0.03, 0.015);
+    gg.fillStyle = ink('#8a6a4a', 'print'); for (let k = 0; k < 18; k++) D.ell(gg, -0.2 + (k % 9) * 0.05, 0.07 + Math.floor(k / 9) * 0.05, 0.012, 0.012);
+    gg.fillStyle = ink('#f4efe2', 'print'); D.poly(gg, [[-0.31, 0.42], [-0.28, 0.43], [0.01, 0.02], [-0.02, 0.0]]); D.poly(gg, [[0.31, 0.42], [0.28, 0.43], [-0.01, 0.02], [0.02, 0.0]]);
   }, { w: 0.8, h: 0.8, name: 'face' });
   card(face, 404, { y: 1.88, z: Z.face, back: plain(hair), name: 'face' });
   const hairY = 2.42, headY = 1.86;
@@ -367,34 +369,38 @@ const samurai = () => {
   // the hair cap with the topknot (chonmage) laid forward over the crown
   const hairPiece = (c) => drawnPiece((gg, ink) => { gg.fillStyle = ink(c); D.rect(gg, -0.35, 0, 0.7, 0.3, 0.15); gg.fillStyle = ink(shade(c, 0.12)); D.rect(gg, -0.08, 0.24, 0.16, 0.13, 0.05); D.ell(gg, 0, 0.38, 0.11, 0.06); gg.fillStyle = ink('#f2ead8', 'print'); D.rect(gg, -0.08, 0.28, 0.16, 0.03); }, { w: 0.75, h: 0.6, name: 'hair' });
   void hairPiece;
-  // the straw hat: a flat disc of woven straw, tilted forward so the brim shades the eyes (a level disc reads as a cone
-  // hat from the high camera); its underside is plain darker straw
-  const HR = 0.66, disc = Array.from({ length: 32 }, (_, k) => [Math.cos(k / 32 * 6.283) * HR, Math.sin(k / 32 * 6.283) * HR]);
-  const straw = '#b89a68', hatPrint = (P) => {
-    P.gradient(shade(straw, 0.14), shade(straw, -0.1), 0.8); P.felt(0.8);
-    P.layer((gg) => { gg.beginPath(); gg.arc(0, 0, HR * 0.98, 0, 6.283); gg.arc(0, 0, HR * 0.86, 0, 6.283, true); gg.fill(); }, shade(straw, -0.28), { lip: 0.6, depth: 0.6 });
-    P.draw((gg) => { gg.lineCap = 'round';
-      for (let k = 0; k < 40; k++) { const a = k / 40 * 6.283; gg.strokeStyle = rgba(shade(straw, -0.45), 0.55); gg.lineWidth = 0.022; gg.beginPath(); gg.moveTo(Math.cos(a) * 0.08, Math.sin(a) * 0.08); gg.lineTo(Math.cos(a) * HR * 0.86, Math.sin(a) * HR * 0.86); gg.stroke(); }
-      for (const rr of [0.3, 0.5, 0.68]) { gg.strokeStyle = rgba(shade(straw, 0.3), 0.5); gg.lineWidth = 0.02; gg.beginPath(); gg.arc(0, 0, rr, 0, 6.283); gg.stroke(); } });
-    P.layer((gg) => { gg.beginPath(); gg.arc(0, 0, 0.1, 0, 6.283); gg.fill(); }, shade(straw, -0.2), { lip: 0.8, depth: 0.6 });
+  // the straw hat (kasa): a tall paper cone, folded as a 16-sided pyramid on a thin rim, pale woven straw with dark
+  // weave lines running down from the tip. Worn low and tilted forward: from the high camera (47 deg down) the brim's
+  // front edge sits between the line from his eyes and the line from his mouth, so the eyes are in shadow and the
+  // mouth and jaw still show
+  const straw = '#d2b98e', strawB = '#c4aa7e', strawPrint = (c) => (P) => {
+    const { box, pts } = P, [ax, ay] = pts[2];
+    P.gradient(shade(c, 0.1), shade(c, -0.12), 0); P.felt(0.6);
+    P.draw((gg) => { gg.lineCap = 'round'; gg.strokeStyle = rgba(shade(c, -0.42), 0.6); gg.lineWidth = box.w * 0.018;
+      for (let k = 0; k <= 4; k++) { const x = box.x0 + box.w * (0.1 + 0.8 * k / 4); gg.beginPath(); gg.moveTo(ax, ay); gg.lineTo(x, box.y0); gg.stroke(); }
+      gg.strokeStyle = rgba(shade(c, 0.3), 0.5); gg.lineWidth = box.w * 0.012; for (const t of [0.35, 0.65]) { gg.beginPath(); gg.moveTo(box.x0 + ax * t, box.y0 + ay * t); gg.lineTo(box.x1 + (ax - box.x1) * t, box.y0 + ay * t); gg.stroke(); } });
+    P.innerShade(shade(c, -0.5), { alpha: 0.2, blurPx: 6 });
   };
-  const hat = makeCard(disc, { paint: hatPrint, paper: H.paper, thickness: T, edgeWidth: 0.04, pxPerUnit: 64, seed: 406, back: plain(shade(straw, -0.25)), folds: [] });
-  // sized and placed from the camera's angle (47 deg down): the brim's front edge stays above the line from his eyes
-  // to the camera, so it shades his brow but the face still reads
-  hat.rotation.x = -Math.PI / 2 + 0.08; hat.position.set(0, 2.8, -0.22); hat.name = 'hat'; body.add(hat);
-  // long wild hair behind the head, streaming to one side in the wind
-  const mane = drawnPiece((gg, ink) => { gg.fillStyle = ink(hair); D.ell(gg, 0.1, 0.38, 0.42, 0.3);
-    for (let k = 0; k < 6; k++) fillLeaf(gg, -0.05, 0.25 + k * 0.07, 0.55 + (k % 3) * 0.15, Math.PI + 0.25 - k * 0.12, 0.16);
-    gg.fillStyle = ink(shade(hair, 0.18), 'print'); for (let k = 0; k < 5; k++) D.rect(gg, -0.6 + k * 0.12, 0.3 + (k % 2) * 0.1, 0.1, 0.018); }, { w: 2.0, h: 1.0, name: 'hair' });
-  card(mane, 407, { x: -0.25, y: 1.98, z: -0.6, back: plain(hair), name: 'hair' });
+  const hat = prismFold(P2.shape.ngon(16, 0.78), { h: 0.05, roof: 'pyramid', roofH: 0.52, center: true, paper: H.paper, seed: 406, thickness: T, edgeWidth: 0.03,
+    paints: { wall: plain(shade(straw, -0.3)), roof: [strawPrint(straw), strawPrint(strawB)] }, print: { pxPerUnit: 64 } });
+  const hatTilt = new H.THREE.Group(); hatTilt.add(hat); hatTilt.rotation.x = 0.14; hatTilt.position.set(0, 2.77, -0.2); hatTilt.name = 'hat'; body.add(hatTilt);
+  // one rigid folded piece: its panels meet at fold edges and at the tip by design, so they are not checked against each
+  // other (the same rule as the planes of one slotted cross); they are still checked against every other card
+  hat.traverse((o) => { if (o.userData.card) o.userData.card.slot = 'hat'; });
+  // long wild hair: a dark mass hanging past the shoulders behind the body, long strands streaming to one side
+  const mane = drawnPiece((gg, ink) => { gg.fillStyle = ink(hair); D.ell(gg, 0, 0.85, 0.82, 0.42);
+    D.poly(gg, [[-0.82, 0.85], [0.82, 0.85], [0.78, 0.2], [0.62, 0.32], [0.5, 0.05], [0.3, 0.28], [0.1, 0.02], [-0.1, 0.26], [-0.3, 0.03], [-0.5, 0.3], [-0.66, 0.08], [-0.8, 0.3]]);
+    for (let k = 0; k < 8; k++) fillLeaf(gg, -0.5, 0.5 + k * 0.07, 0.6 + (k % 3) * 0.2, Math.PI + 0.35 - k * 0.1, 0.15);
+    gg.fillStyle = ink(shade(hair, 0.22), 'print'); for (let k = 0; k < 9; k++) D.rect(gg, -0.7 + k * 0.16, 0.25 + (k % 3) * 0.2, 0.025, 0.4); }, { w: 3.0, h: 1.35, name: 'hair' });
+  card(mane, 407, { x: 0, y: 1.36, z: -0.62, back: plain(hair), name: 'hair' });
   // no profile card for the hair: from the high camera its back edge would rise past the cap like a stalk;
   // the head's profile card carries the hair
   // arms: wide kimono sleeves with the hand below, on shoulder pivots just outside the kimono
-  const armArt = (c, name) => drawnPiece((gg, ink) => { gg.fillStyle = ink(c); D.rect(gg, -0.12, 0.16, 0.24, 0.66, 0.1); gg.fillStyle = ink(shade(c, -0.25), 'print'); D.rect(gg, -0.12, 0.2, 0.24, 0.03); gg.fillStyle = ink(skin); D.ell(gg, 0, 0.09, 0.09, 0.09); }, { w: 0.3, h: 0.85, name });
+  const armArt = (c, name) => drawnPiece((gg, ink) => { gg.fillStyle = ink(c); D.rect(gg, -0.13, 0.24, 0.26, 0.58, 0.1); gg.fillStyle = ink(wrap); D.rect(gg, -0.1, 0.13, 0.2, 0.14, 0.04); gg.fillStyle = ink(shade(c, -0.25), 'print'); D.rect(gg, -0.13, 0.3, 0.26, 0.03); gg.fillStyle = ink(skin); D.ell(gg, 0, 0.09, 0.09, 0.09); }, { w: 0.32, h: 0.85, name });
   const shoulderX = tx.x1 + ext(armArt(kimono, 'arm')).x1 + SIDE;
   const arms = [-shoulderX, shoulderX].map((x, i) => {
     const sh = new H.THREE.Group(); sh.position.set(x, 1.98, Z.kimono); body.add(sh);
-    const side = drawnPiece((gg, ink) => { gg.fillStyle = ink(kimonoSide); D.rect(gg, -0.12, 0.16, 0.24, 0.3, 0.1); gg.fillStyle = ink(skin); D.ell(gg, 0, 0.09, 0.09, 0.09); }, { w: 0.3, h: 0.85, name: `arm ${i} side` });
+    const side = drawnPiece((gg, ink) => { gg.fillStyle = ink(kimonoSide); D.rect(gg, -0.12, 0.24, 0.24, 0.22, 0.1); gg.fillStyle = ink(wrap); D.rect(gg, -0.1, 0.13, 0.2, 0.14, 0.04); gg.fillStyle = ink(skin); D.ell(gg, 0, 0.09, 0.09, 0.09); }, { w: 0.3, h: 0.85, name: `arm ${i} side` });
     card(armArt(kimono, `arm ${i}`), 430 + i, { y: -0.8, parent: sh, name: `arm ${i}` });
     card(side, 440 + i, { y: -0.8, z: behind(side, 0), ry: PROFILE, parent: sh, name: `arm ${i} side` });
     return sh;
