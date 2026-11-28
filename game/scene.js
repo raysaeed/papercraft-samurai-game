@@ -50,7 +50,7 @@ const streamX = (z) => -24 - z * 0.75 + Math.sin(z * 0.15) * 3 + Math.sin(z * 0.
 const HERO_AT = [streetX(3) + 0.3, 3];
 
 const H = createHarness({ ground: C.ground, view: { pitch: 47, dist: 66, target: [2, 1.5, -6] }, bounds: { x0: -64, x1: 64, z0: -62, z1: 38 },
-  play: true, walkArea: { x0: -20, x1: 24, z0: -26, z1: 8 }, camBox: { x0: -1, x1: 5, z0: -8, z1: -4 }, subject: HERO_AT,
+  play: true, walkArea: { x0: -22, x1: 26, z0: -34, z1: 8 }, subject: HERO_AT,
   light: { leak: '#9a5a2c' }, clickFolds: false });
 const { walk, flags } = H;
 
@@ -564,6 +564,11 @@ if (flags.TEST) {
   const corridor = (x, z) => z > HERO_AT[1] - 1 && z < HERO_AT[1] + 16 && Math.abs(x - HERO_AT[0]) < 7 + (z - HERO_AT[1]) * 0.35;
   const TREES = ['persimmon', 'persimmon', 'maple', 'pine', 'bamboo'], DRESS = ['shrub', 'shrub', 'rock', 'susuki', 'susuki', 'cosmos', 'cosmos', 'tuft'];
   const trees = [], placed = [];
+  // the ring the walking camera brings into view prints each kind a few times and stamps those prints on many cards
+  // (H.printed + popup's materials: "print once, stamp many"), so following the hero costs little extra build time
+  const pool = {};
+  const pooled = (k, cross) => { const arr = pool[k] || (pool[k] = []); if (arr.length < 3) { const [pts, paint] = K[k](); arr.push([pts, H.printed(pts, paint, { res: 0.75, cross })]); } return arr[Math.floor(rnd() * arr.length)]; };
+  const piece = (k, res, cross) => { if (res >= 1) return K[k](); const [pts, materials] = pooled(k, !!cross); return [pts, null, materials]; };
   const fill = (see, res) => { for (let gz = -46; gz <= 18; gz += 3.2) for (let gx = -46; gx <= 46; gx += 3.2) {
     rnd = P2.rng(cellSeed(gx, gz, 23));
     const x = gx + (rnd() - 0.5) * 2.6, z = gz + (rnd() - 0.5) * 2.6, l = lush(x, z);
@@ -571,11 +576,13 @@ if (flags.TEST) {
     placed.push([x, z]);
     if (l > 0.5 && free(x, z, 1.6) && !corridor(x, z) && trees.every(([tx, tz]) => Math.hypot(x - tx, z - tz) > 4.8)) {
       trees.push([x, z]); const kind = TREES[Math.floor(rnd() * TREES.length)];
-      popup(...K[kind](), { x, z, cross: kind === 'bamboo' ? false : kind === 'pine' ? 'half' : true, sway: kind === 'pine' ? 0.3 : 0.7, res, solid: 0.6 });
+      const cross = kind === 'bamboo' ? false : kind === 'pine' ? 'half' : true, [pts, paint, materials] = piece(kind, res, cross);
+      popup(pts, paint, { x, z, cross, sway: kind === 'pine' ? 0.3 : 0.7, res, solid: 0.6, materials });
     } else if (free(x, z, 1.0)) {
       const kinds = [...new Set(Array.from({ length: 4 }, () => DRESS[Math.floor(rnd() * DRESS.length)]))];
       kinds.forEach((k, i) => { const px = x + (i - (kinds.length - 1) / 2) * 1.7, pz = z + (i % 2) * 0.8; if (!free(px, pz, 0.4)) return;
-        const h = popup(...K[k](), { x: px, z: pz, yaw: (rnd() - 0.5) * 0.6, scale: 0.85 + rnd() * 0.3, sway: k === 'rock' ? 0 : 0.6, res }); void h; });
+        const [pts, paint, materials] = piece(k, res, false);
+        popup(pts, paint, { x: px, z: pz, yaw: (rnd() - 0.5) * 0.6, scale: 0.85 + rnd() * 0.3, sway: k === 'rock' ? 0 : 0.6, res, materials }); });
     }
   } };
   fill(H.inFrame, 1);
