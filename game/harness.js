@@ -10,8 +10,9 @@
 // frame), ?closer=1.3 (a frame taller than wide comes closer), ?safe=all|meta|tiktok|shorts (outline a vertical
 // platform's UI-safe area and its feed crops over the frame).
 // Formats, safe areas and what scales with them: references/formats.md.
-// Paper Samurai's copy: one change from the template, createHarness({ clickFolds: false }) keeps a click from folding
-// the world flat (a click on a web page is how the player gives it the keyboard).
+// Paper Samurai's copy: two options added to the template: createHarness({ clickFolds: false }) keeps a click from
+// folding the world flat (a click on a web page is how the player gives it the keyboard), and walkSpeed scales how fast
+// the hero walks (1 = the template's 1.9 hero heights a second).
 // In your own project: copy assets/lib/ (and assets/examples/ only if you import one) and this file, keep it as it is,
 // and map "papercraft/" in your page's import map to the folder that holds lib/ (the template's index.html maps it to ../../).
 import * as THREE from 'three';
@@ -90,7 +91,7 @@ export const MOODS = {
  */
 export function createHarness({ bounds = { x0: -64, x1: 64, z0: -62, z1: 38 }, ground = '#d9d2c2', view: view0 = {}, testView = { dist: 38, target: [3, 1.5, -6] },
   heroHeight = 3.6, light = {}, lens = {}, walk: walkOpts = { step: 0.75, radius: 0.6 }, moods = MOODS, play = false, focus = null, mood = null, stock = '#f7f0e2', walkArea = null, camBox = null,
-  size = null, aspect = null, subject = null, rotate = false, autoOpen = true, flapVoicing = null, roam = false, crossTurn = 24, clickFolds = true } = {}) {
+  size = null, aspect = null, subject = null, rotate = false, autoOpen = true, flapVoicing = null, roam = false, crossTurn = 24, clickFolds = true, walkSpeed = 1 } = {}) {
   const T0 = performance.now();
   // print costs by the scene line that asked for them: __papercraft.printStats() (and a console line when the build is
   // slow) says which pieces to print smaller (popup res), share (one print, many cards) or cut
@@ -614,7 +615,7 @@ export function createHarness({ bounds = { x0: -64, x1: 64, z0: -62, z1: 38 }, g
     const KEYS = { KeyW: [0, -1], ArrowUp: [0, -1], KeyS: [0, 1], ArrowDown: [0, 1], KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0] };
     const keys = new Set(), heroPos = new THREE.Vector3(), camOff = new THREE.Vector3(), shadowAt = new THREE.Vector3().copy(target);
     const HERO0 = new THREE.Vector3(), TARGET0 = new THREE.Vector3().copy(target);   // FO: the follow offset for this frame shape
-    const SPEED = 1.9 * heroHeight, ACCEL = 28 * heroHeight, TURN = 13, LEAN = 3.5 * Math.PI / 180, LEAN_W = 2 * Math.PI * 3.4, LEAN_Z = 0.75, ROLL = 4 * Math.PI / 180;
+    const SPEED = 1.9 * heroHeight * walkSpeed, ACCEL = 28 * heroHeight * walkSpeed, TURN = 13, LEAN = 3.5 * Math.PI / 180, LEAN_W = 2 * Math.PI * 3.4, LEAN_Z = 0.75, ROLL = 4 * Math.PI / 180;
     let facing = 1, moved = false;   // moved: the hero has walked (keys or walkPath): the camera follows, the lens too
     let walked = 0, gait = 0;        // the distance walked and how much he is walking (0 standing .. 1 striding)
     let stepN = 0;                   // footfalls so far (one per H.heroStep walked)

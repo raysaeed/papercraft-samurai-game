@@ -49,9 +49,35 @@ const streetX = (z) => 2 + z * 0.55 + Math.sin(z * 0.13 + 1) * 2.6 + Math.sin(z 
 const streamX = (z) => -24 - z * 0.75 + Math.sin(z * 0.15) * 3 + Math.sin(z * 0.27 + 1.3) * 1.2;
 const HERO_AT = [streetX(3) + 0.3, 3];
 
+// the houses' plan, made before the ground is printed (each gets a yard printed under it). Every house checks its whole
+// footprint, roof overhang included, against the street, the stream and the houses before it, and steps back from the
+// street until it is clear, so none ever stands on the road however the street bends
+const nearLine = (fx, x, z) => { let d = 1e9; for (let s = -7; s <= 7; s += 0.25) d = Math.min(d, Math.hypot(x - fx(z + s), s)); return d; };
+const HOUSE_LIST = [[-3, 1, 'shop'], [-10, 1, 'minka'], [-16, 1, 'kura'], [-22, 1, 'inn'], [-29, 1, 'machiya'], [-35, 1, 'yakisugi'],
+  [-6, -1, 'machiya'], [-12.5, -1, 'yakisugi'], [-26, -1, 'minka'], [-32.5, -1, 'shop']];
+const KURA = { dims: { w: 5.0, d: 4.0, wallH: 5.2, roofH: 1.9 } };
+const PLAN = [];
+HOUSE_LIST.forEach(([z0, sd, kind], i) => {
+  const dims = kind === 'kura' ? KURA.dims : null;
+  const w = dims ? dims.w : { machiya: 6.3, minka: 7.0, shop: 6.6, inn: 7.6, yakisugi: 5.4 }[kind], d = dims ? dims.d : { machiya: 4.4, minka: 5.2, shop: 4.6, inn: 5.0, yakisugi: 4.2 }[kind];
+  const side = sd * (Math.sign(streetX(z0) - streamX(z0)) || 1);
+  const slope = (streetX(z0 + 0.5) - streetX(z0 - 0.5)), nl = Math.hypot(1, slope), nx = side / nl, nz = -side * slope / nl;   // away from the street
+  const yaw = -side * 0.16 + ((i * 7919) % 13 - 6) / 6 * 0.05;
+  const corners = (x, z) => { const out = [], ca = Math.cos(yaw), sa = Math.sin(yaw);
+    for (let u = -w / 2 - 0.45; u <= w / 2 + 0.46; u += 0.9) for (let v = -d - 0.4; v <= 0.5; v += 0.9) if (Math.abs(u) > w / 2 || v < -d || v > 0) out.push([x + u * ca + v * sa, z - u * sa + v * ca]);
+    return out; };
+  for (let off = w / 2 + 2.6; off < w / 2 + 12; off += 0.4) {
+    const x = streetX(z0) + nx * off, z = z0 + nz * off, pts = corners(x, z);
+    const cx = x - Math.sin(yaw) * d / 2, cz = z - Math.cos(yaw) * d / 2;
+    if (pts.some(([px, pz]) => nearLine(streetX, px, pz) < 2.4 || nearLine(streamX, px, pz) < 3.4)) continue;
+    if (PLAN.some((q) => Math.hypot(q.cx - cx, q.cz - cz) < (Math.max(q.w, q.d) + Math.max(w, d)) / 2 + 0.6)) continue;
+    PLAN.push({ kind, i, x, z, yaw, w, d, cx, cz, side }); break;
+  }
+});
+
 const H = createHarness({ ground: C.ground, view: { pitch: 47, dist: 66, target: [2, 1.5, -6] }, bounds: { x0: -64, x1: 64, z0: -62, z1: 38 },
   play: true, walkArea: { x0: -22, x1: 26, z0: -34, z1: 8 }, subject: HERO_AT,
-  light: { leak: '#9a5a2c' }, clickFolds: false });
+  light: { leak: '#9a5a2c' }, clickFolds: false, walkSpeed: 0.7 });
 const { walk, flags } = H;
 
 // ---- 2. the printed ground -----------------------------------------------------------------------------------------
@@ -80,6 +106,20 @@ H.printGround(({ g, ppu, X, Z, rnd, washes, torn, band, ribbon, drifts }) => {
     g.strokeStyle = k % 3 ? rgba(C.foam, 0.85) : rgba(C.waterDeep, 0.7); g.lineWidth = 0.11 * ppu;
     g.beginPath(); g.moveTo(X(x) - l / 2, Z(z)); g.quadraticCurveTo(X(x), Z(z) - 0.1 * ppu, X(x) + l / 2, Z(z)); g.stroke();
   }
+  // each house's yard: packed earth a little wider than its footprint; beside a farmhouse, a vegetable patch (dark soil,
+  // rows of greens) on the side away from the street
+  for (const q of PLAN) {
+    const ca = Math.cos(q.yaw), sa = Math.sin(q.yaw), at = (u, v) => [q.x + u * ca + v * sa, q.z - u * sa + v * ca];
+    torn([at(-q.w / 2 - 1.2, 1.6), at(q.w / 2 + 1.2, 1.6), at(q.w / 2 + 1.0, -q.d - 1.0), at(-q.w / 2 - 1.0, -q.d - 1.0)], rgba('#e6dab8', 0.9));
+    if (q.kind !== 'minka') continue;
+    const u0 = q.side > 0 ? q.w / 2 + 1.6 : -q.w / 2 - 5.4, pts = [at(u0, 0.5), at(u0 + 3.8, 0.5), at(u0 + 3.8, -q.d), at(u0, -q.d)];
+    torn(pts, '#7a5a3c', 'rgba(240,226,196,0.5)');
+    for (let r0 = 0; r0 < 5; r0++) for (let k = 0; k < 6; k++) { const [px, pz] = at(u0 + 0.5 + k * 0.56, 0.1 - r0 * (q.d + 0.4) / 5); g.fillStyle = r0 % 2 ? '#7f9a4a' : '#5f8a3e'; g.beginPath(); g.ellipse(X(px), Z(pz), 0.22 * ppu, 0.16 * ppu, 0, 0, 7); g.fill(); g.fillStyle = rgba('#c9d88a', 0.7); g.beginPath(); g.ellipse(X(px) - 0.05 * ppu, Z(pz) - 0.04 * ppu, 0.08 * ppu, 0.05 * ppu, 0, 0, 7); g.fill(); }
+  }
+  // a stone-edged water channel along the street, as village streets had for washing and fire
+  ribbon((z) => streetX(z) - 2.15, 0.42, '#d8cdb0', undefined, undefined, 0.05);
+  ribbon((z) => streetX(z) - 2.15, 0.24, mix(C.water, '#c8d6cc', 0.2), undefined, undefined, 0.05);
+  for (let z = H.bounds.z0; z < H.bounds.z1; z += 0.55) for (const e of [-0.24, 0.24]) { const x = streetX(z) - 2.15 + e; g.fillStyle = rnd() < 0.5 ? '#b9ae96' : '#cfc4aa'; g.beginPath(); g.ellipse(X(x), Z(z), 0.13 * ppu, 0.1 * ppu, rnd(), 0, 7); g.fill(); }
   // the street: packed pale earth, a darker fringe, cart ruts and grit
   torn(band(streetX, (z) => 1.6 + Math.sin(z * 0.45) * 0.15), C.street);
   for (const sd of [-1, 1]) ribbon((z) => streetX(z) + sd * 1.82, 0.32, rgba(shade(C.ground, -0.18), 0.3), undefined, undefined, 0.15);
@@ -156,6 +196,102 @@ const machiyaGable = (P) => {
   P.layer((g) => { g.fillRect(box.x0 - 1, box.y0 + h * 0.4, w + 2, h * 0.05); for (const fx of [0.33, 0.66]) g.fillRect(box.x0 + w * fx - w * 0.03, box.y0 + h * 0.42, w * 0.06, h * 0.5); }, C.cedarDark, { lip: 0.6, depth: 0.65 });
   P.marks('dot', { color: shade(C.plaster, -0.25), alpha: 0.35, size: 0.03, density: 0.3 });
   P.innerShade(shade(C.plaster, -0.6), { alpha: 0.25, blurPx: 10 });
+};
+// ---- house variety: five kinds of building, each its own front, gable and roof print --------------------------------
+// clay tiles in another colour (the warm brown of fired Sekishu tiles)
+const kawaraIn = (c) => (P) => {
+  const { box } = P, rows = 6, rh = box.h / rows, tones = [c, shade(c, -0.12), shade(c, 0.1)];
+  P.gradient(shade(c, 0.08), shade(c, -0.12), 0); P.felt(0.5);
+  for (let k = 0; k < rows; k++) {
+    const y = box.y0 + k * rh, tw = rh * 0.62, n = Math.ceil(box.w / tw) + 1;
+    P.layer((g) => { for (let i = -1; i < n; i++) { g.fillStyle = tones[(i + k * 2 + 3) % 3]; D.rect(g, box.x0 + i * tw + tw * 0.08, y, tw * 0.84, rh * 1.18, tw * 0.4); } }, c, { lip: 0.6, shade: 0.4, depth: 0.7 });
+  }
+  P.layer((g) => g.fillRect(box.x0 - 1, box.y0 - 1, box.w + 2, rh * 0.5), shade(c, -0.3), { rim: 0.6, lip: 0.5 });
+  P.innerShade(shade(c, -0.6), { alpha: 0.25, blurPx: 8 });
+};
+// thatch: thick golden straw laid in courses, combed strands, a heavy trimmed eave and a dark ridge cap
+const thatch = (P) => {
+  const { box, r } = P, c = '#b8955a', rows = 5, rh = box.h / rows;
+  P.gradient(shade(c, 0.12), shade(c, -0.14), 0); P.felt(1);
+  for (let k = 0; k < rows; k++) P.layer((g) => { const y = box.y0 + k * rh; g.beginPath(); g.moveTo(box.x0 - 1, y + rh * 1.1);
+    for (let i = 0; i <= 24; i++) { const x = box.x0 + box.w * i / 24; g.lineTo(x, y + (i % 2 ? rh * 0.06 : 0)); } g.lineTo(box.x1 + 1, y + rh * 1.1); g.closePath(); g.fill(); }, k % 2 ? shade(c, 0.06) : shade(c, -0.04), { lip: 0.7, shade: 0.5, depth: 0.9 });
+  P.draw((g) => { g.strokeStyle = rgba(shade(c, -0.4), 0.45); g.lineWidth = box.w * 0.004; for (let k = 0; k < 260; k++) { const x = box.x0 + r() * box.w, y = box.y0 + r() * box.h; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (r() - 0.5) * box.w * 0.01, y + rh * (0.3 + r() * 0.3)); g.stroke(); } });
+  P.layer((g) => g.fillRect(box.x0 - 1, box.y0 - 1, box.w + 2, rh * 0.45), shade(c, -0.22), { lip: 0.8, rim: 0.5, depth: 0.9 });   // the thick cut eave
+  P.layer((g) => { g.fillRect(box.x0 - 1, box.y1 - rh * 0.35, box.w + 2, rh * 0.4); for (let i = 0; i < 7; i++) g.fillRect(box.x0 + box.w * (0.08 + 0.14 * i), box.y1 - rh * 0.6, box.w * 0.03, rh * 0.6); }, '#3a2e24', { lip: 0.6, depth: 0.8 });   // the ridge cap and its cross pieces
+  P.innerShade(shade(c, -0.6), { alpha: 0.3, blurPx: 10 });
+};
+// a paper sliding door (shoji): cream panes in a dark grid
+const shoji = (g, x, y, w, h, glow = null) => { g.fillStyle = '#3a2a1e'; g.fillRect(x, y, w, h); g.fillStyle = '#f3ead2';
+  const cx = 3, cy = 4; for (let i = 0; i < cx; i++) for (let j = 0; j < cy; j++) g.fillRect(x + w * (0.05 + 0.9 * i / cx) + w * 0.01, y + h * (0.05 + 0.9 * j / cy) + h * 0.01, w * 0.9 / cx - w * 0.02, h * 0.9 / cy - h * 0.02); void glow; };
+// the thatched farmhouse (minka): dark timber below, earthen plaster above, open sliding doors, persimmons drying
+const minkaFront = (P) => {
+  const { box } = P, h = box.h, w = box.w;
+  P.gradient('#dcc69a', '#c8ae80', 0.4); P.felt(1);
+  P.layer((g) => g.fillRect(box.x0 - 1, box.y0 - 1, w + 2, h * 0.45), '#5e4630', { lip: 0.7, depth: 0.8 });
+  P.layer((g) => { for (const fx of [0.02, 0.36, 0.64, 0.98]) g.fillRect(box.x0 + w * fx - w * 0.025, box.y0 - 1, w * 0.05, h + 2); g.fillRect(box.x0 - 1, box.y0 + h * 0.44, w + 2, h * 0.06); g.fillRect(box.x0 - 1, box.y1 - h * 0.08, w + 2, h * 0.08); }, '#3e2c1e', { lip: 0.6, depth: 0.7 });
+  P.layer((g) => { shoji(g, box.x0 + w * 0.39, box.y0, w * 0.23, h * 0.42); g.fillStyle = '#2a1e14'; g.fillRect(box.x0 + w * 0.08, box.y0, w * 0.25, h * 0.42); }, '#3a2a1e', { lip: 0.5, depth: 0.6 });
+  P.layer((g) => shoji(g, box.x0 + w * 0.7, box.y0 + h * 0.55, w * 0.2, h * 0.28), '#3a2a1e', { lip: 0.5, depth: 0.6 });
+  P.layer((g) => { for (let s = 0; s < 4; s++) { const x = box.x0 + w * (0.1 + s * 0.06); g.fillStyle = '#6a4a2a'; g.fillRect(x - w * 0.003, box.y0 + h * 0.62, w * 0.006, h * 0.34); g.fillStyle = C.persimmon; for (let k = 0; k < 5; k++) D.ell(g, x, box.y0 + h * (0.66 + k * 0.06), w * 0.018, h * 0.024); } }, C.persimmon, { lip: 0.7, depth: 0.5 });
+  P.innerShade('#3e2c1e', { alpha: 0.3, blurPx: 10 });
+};
+const minkaGable = (P) => { const { box } = P, h = box.h, w = box.w; P.gradient('#dcc69a', '#c8ae80', 0.4); P.felt(1);
+  P.layer((g) => g.fillRect(box.x0 - 1, box.y0 - 1, w + 2, h * 0.38), '#5e4630', { lip: 0.7, depth: 0.8 });
+  P.layer((g) => { g.fillRect(box.x0 - 1, box.y0 + h * 0.37, w + 2, h * 0.05); for (const fx of [0.5]) g.fillRect(box.x0 + w * fx - w * 0.03, box.y0, w * 0.06, h); }, '#3e2c1e', { lip: 0.6, depth: 0.7 });
+  P.innerShade('#3e2c1e', { alpha: 0.28, blurPx: 10 }); };
+// the merchant's shop: white plaster and dark timber, a black lacquered signboard with gold brush marks (decoration,
+// not writing), a wide brown curtain, goods on show
+const shopFront = (P) => {
+  const { box, r } = P, h = box.h, w = box.w;
+  P.gradient('#f4eee0', '#e2d8c4', 0.4); P.felt(0.6);
+  P.layer((g) => { g.fillRect(box.x0 - 1, box.y0 - 1, w + 2, h * 0.5); }, '#4a3424', { lip: 0.7, depth: 0.8 });
+  P.layer((g) => { for (const fx of [0.0, 0.33, 0.67, 1.0]) g.fillRect(box.x0 + w * fx - w * 0.02, box.y0 - 1, w * 0.04, h + 2); g.fillRect(box.x0 - 1, box.y0 + h * 0.5, w + 2, h * 0.05); }, '#2e2018', { lip: 0.6, depth: 0.7 });
+  P.layer((g) => { g.fillStyle = '#1a1614'; D.rect(g, box.x0 + w * 0.3, box.y0 + h * 0.62, w * 0.4, h * 0.2, w * 0.01); g.fillStyle = '#c9a24a'; g.fillRect(box.x0 + w * 0.3, box.y0 + h * 0.62, w * 0.4, h * 0.015); g.fillRect(box.x0 + w * 0.3, box.y0 + h * 0.805, w * 0.4, h * 0.015); }, '#1a1614', { lip: 0.8, rim: 0.4, depth: 0.8 });
+  P.draw((g) => { g.strokeStyle = '#d9b04a'; g.lineCap = 'round'; g.lineWidth = h * 0.02; for (let k = 0; k < 3; k++) { const x = box.x0 + w * (0.38 + k * 0.12); g.beginPath(); g.moveTo(x, box.y0 + h * 0.79); g.quadraticCurveTo(x + w * 0.04 * (r() - 0.5), box.y0 + h * 0.72, x + w * 0.02, box.y0 + h * 0.65); g.stroke(); g.beginPath(); g.moveTo(x - w * 0.03, box.y0 + h * 0.74); g.lineTo(x + w * 0.04, box.y0 + h * 0.73); g.stroke(); } });
+  P.layer((g) => { const n = 4, x0 = box.x0 + w * 0.36, pw = w * 0.28 / n; for (let i = 0; i < n; i++) g.fillRect(x0 + i * pw + pw * 0.05, box.y0 + h * 0.26, pw * 0.9, h * 0.22); }, '#7a4a2a', { lip: 0.7, depth: 0.7 });
+  P.layer((g) => { for (let i = 0; i < 3; i++) { g.fillStyle = ['#d8c48a', '#c8452d', '#d8c48a'][i]; D.rect(g, box.x0 + w * (0.05 + i * 0.085), box.y0 + h * 0.02, w * 0.075, h * 0.16, w * 0.02); } for (let i = 0; i < 2; i++) { g.fillStyle = '#e8dcc0'; D.rect(g, box.x0 + w * (0.73 + i * 0.1), box.y0 + h * 0.02, w * 0.08, h * 0.2, w * 0.01); } }, '#d8c48a', { lip: 0.7, depth: 0.6 });
+  wallLantern(P, box.x0 + w * 0.17, box.y0 + h * 0.36, h * 0.12);
+  P.innerShade('#4a3424', { alpha: 0.28, blurPx: 10 });
+};
+const plasterGable = (P) => { const { box } = P, h = box.h, w = box.w; P.gradient('#f2ecde', '#e0d6c2', 0.4); P.felt(0.6);
+  P.layer((g) => g.fillRect(box.x0 - 1, box.y0 - 1, w + 2, h * 0.3), '#4a3424', { lip: 0.7, depth: 0.8 });
+  P.layer((g) => { g.fillRect(box.x0 - 1, box.y0 + h * 0.3, w + 2, h * 0.04); g.fillRect(box.x0 + w * 0.48, box.y0, w * 0.04, h); }, '#2e2018', { lip: 0.6, depth: 0.7 });
+  P.innerShade('#4a3424', { alpha: 0.25, blurPx: 10 }); };
+// the inn: two storeys, a balcony rail, lit paper windows, a row of red lanterns along the eave
+const innFront = (P) => {
+  const { box } = P, h = box.h, w = box.w;
+  P.gradient(shade(C.cedar, 0.1), shade(C.cedar, -0.08), 0.4); P.felt(0.8);
+  P.layer((g) => g.fillRect(box.x0 - 1, box.y0 + h * 0.5, w + 2, h * 0.5), '#e8dcc4', { lip: 0.7, depth: 0.8 });
+  P.layer((g) => { for (let i = 0; i < 4; i++) shoji(g, box.x0 + w * (0.06 + i * 0.235), box.y0 + h * 0.56, w * 0.2, h * 0.3); }, '#3a2a1e', { lip: 0.5, depth: 0.6 });
+  P.glow((gc) => { for (let i = 0; i < 4; i++) gc.fillRect(box.x0 + w * (0.07 + i * 0.235), box.y0 + h * 0.57, w * 0.18, h * 0.28); });
+  P.layer((g) => { g.fillRect(box.x0 - 1, box.y0 + h * 0.48, w + 2, h * 0.04); g.fillRect(box.x0 - 1, box.y0 + h * 0.62, w + 2, h * 0.025); for (let i = 0; i <= 24; i++) g.fillRect(box.x0 + w * i / 24 - w * 0.004, box.y0 + h * 0.5, w * 0.008, h * 0.12); }, '#3a2618', { lip: 0.6, depth: 0.7 });
+  P.layer((g) => { const n = 9; for (let i = 0; i <= n; i++) g.fillRect(box.x0 + w * (0.05 + 0.5 * i / n), box.y0, w * 0.012, h * 0.4); }, shade(C.cedar, -0.3), { lip: 0.5, depth: 0.55 });
+  P.layer((g) => { g.fillRect(box.x0 + w * 0.62, box.y0 - 1, w * 0.3, h * 0.4); }, shade(C.cedar, -0.5), { shadow: 0.6, lip: 0, depth: 0.6 });
+  P.layer((g) => { const n = 3, x0 = box.x0 + w * 0.62, pw = w * 0.3 / n; for (let i = 0; i < n; i++) g.fillRect(x0 + i * pw + pw * 0.05, box.y0 + h * 0.18, pw * 0.9, h * 0.2); }, '#f2ead8', { lip: 0.7, depth: 0.7 });
+  for (let i = 0; i < 5; i++) wallLantern(P, box.x0 + w * (0.1 + i * 0.2), box.y1 - h * 0.08, h * 0.08);
+  P.innerShade(shade(C.cedar, -0.6), { alpha: 0.28, blurPx: 10 });
+};
+// the charred-cedar house (yakisugi): black vertical boards under a white plaster band, an indigo curtain
+const yakisugiFront = (curtain) => (P) => {
+  const { box, r } = P, h = box.h, w = box.w;
+  P.gradient('#3a3430', '#26221f', 0.4); P.felt(0.6);
+  P.layer((g) => { const n = 14; for (let i = 0; i < n; i++) { g.fillStyle = i % 2 ? '#2c2724' : '#363029'; g.fillRect(box.x0 + w * i / n + w * 0.003, box.y0 - 1, w / n - w * 0.006, h * 0.72); } }, '#2c2724', { lip: 0.4, depth: 0.5 });
+  P.draw((g) => { g.strokeStyle = rgba('#5a5048', 0.6); g.lineWidth = w * 0.003; for (let k = 0; k < 40; k++) { const x = box.x0 + r() * w, y = box.y0 + r() * h * 0.7; g.beginPath(); g.moveTo(x, y); g.lineTo(x + w * 0.005, y + h * 0.08); g.stroke(); } });
+  P.layer((g) => g.fillRect(box.x0 - 1, box.y0 + h * 0.72, w + 2, h * 0.3), '#efe8da', { lip: 0.8, rim: 0.4, depth: 0.8 });
+  P.layer((g) => g.fillRect(box.x0 + w * 0.15, box.y0 + h * 0.78, w * 0.2, h * 0.13), '#2a2420', { lip: 0.5, depth: 0.6 });
+  P.layer((g) => { const n = 3, x0 = box.x0 + w * 0.55, pw = w * 0.3 / n; for (let i = 0; i < n; i++) g.fillRect(x0 + i * pw + pw * 0.05, box.y0 + h * 0.3, pw * 0.9, h * 0.3); }, curtain, { lip: 0.7, depth: 0.7 });
+  wallLantern(P, box.x0 + w * 0.45, box.y0 + h * 0.5, h * 0.11);
+  P.innerShade('#100c0a', { alpha: 0.3, blurPx: 10 });
+};
+const yakisugiGable = (P) => { const { box } = P, h = box.h, w = box.w; P.gradient('#36302b', '#26221f', 0.4); P.felt(0.6);
+  P.layer((g) => g.fillRect(box.x0 - 1, box.y0 + h * 0.6, w + 2, h), '#efe8da', { lip: 0.8, depth: 0.8 });
+  P.innerShade('#100c0a', { alpha: 0.28, blurPx: 10 }); };
+// the kinds, their proportions and their prints
+const HOUSE = {
+  machiya: (i) => ({ dims: { w: 6.0 + (i % 2) * 0.6, d: 4.4, wallH: 4.0, roofH: 2.0 }, paints: { front: machiyaFront([C.indigo, '#6a3a5a', '#3a5a4a', '#7a3a2a'][i % 4]), gable: machiyaGable, roof: kawara } }),
+  minka: () => ({ dims: { w: 7.0, d: 5.2, wallH: 3.0, roofH: 3.6 }, paints: { front: minkaFront, gable: minkaGable, roof: thatch } }),
+  shop: () => ({ dims: { w: 6.6, d: 4.6, wallH: 4.8, roofH: 1.8 }, paints: { front: shopFront, gable: plasterGable, roof: kawaraIn('#5a6470') } }),
+  inn: () => ({ dims: { w: 7.6, d: 5.0, wallH: 5.6, roofH: 2.2 }, paints: { front: innFront, gable: plasterGable, roof: kawaraIn('#8a4a32') } }),
+  yakisugi: (i) => ({ dims: { w: 5.4, d: 4.2, wallH: 3.8, roofH: 1.9 }, paints: { front: yakisugiFront(['#2d4a72', '#5a3a2a'][i % 2]), gable: yakisugiGable, roof: kawaraIn('#4e555e') } }),
 };
 // the storehouse (kura): white plaster, a lower band of grey tiles with a raised white grid (namako), a barred window
 const kuraFront = (P) => {
@@ -280,6 +416,12 @@ const K = {
       for (let k = 0; k < 8; k++) { const a = k / 8 * 6.283; g.beginPath(); g.ellipse(x + Math.cos(a) * rad * 0.55, y + Math.sin(a) * rad * 0.55, rad * 0.45, rad * 0.2, a, 0, 7); g.fill(); } } }, '#e8a0b4', { lip: 0.7, depth: 0.6 });
     P.innerShade('#2e3a1e', { alpha: 0.28, blurPx: 10 }); }]; },
   tuft: () => [P2.shape.mound(rnd, { w: 2.6, h: 1.6, lobes: 7, depth: 0.42 }), plain('#8a9050', 1)],
+  // a trimmed camellia hedge: a squared green block, glossy leaves, a few red flowers
+  hedge: () => { const w = between(3.6, 4.6); return [P2.roughen(P2.shape.roundedRect(w, 1.5, 0.45), rnd), (P) => {
+    const { box, r } = P, c = '#4e6e3e'; P.gradient(shade(c, 0.14), shade(c, -0.12), 0.3); P.felt(1);
+    P.layer((g) => { for (let k = 0; k < 26; k++) { g.fillStyle = k % 3 ? shade(c, 0.2) : shade(c, -0.15); fillLeaf(g, box.x0 + r() * box.w, box.y0 + box.h * (0.2 + r() * 0.75), box.h * 0.26, r() * 6.28, 0.35); } }, c, { lip: 0.7, depth: 0.6 });
+    P.layer((g) => { for (let k = 0; k < 6; k++) { const x = box.x0 + box.w * (0.1 + r() * 0.8), y = box.y0 + box.h * (0.45 + r() * 0.45); g.fillStyle = '#c8303a'; D.ell(g, x, y, box.h * 0.09, box.h * 0.08); g.fillStyle = '#f0c84a'; D.ell(g, x, y, box.h * 0.03, box.h * 0.03); } }, '#c8303a', { lip: 0.8, depth: 0.5 });
+    P.innerShade('#1e2a16', { alpha: 0.3, blurPx: 10 }); }]; },
   // villagers (extras: one card each)
   woman: () => drawnPiece((g, ink) => {
     g.fillStyle = ink('#3a2a22'); D.rect(g, -0.06, 1.9, 0.06, 1.4);
@@ -514,18 +656,21 @@ if (flags.TEST) {
 } else {
   // the townhouses along the street (machiya), a storehouse, each with a lantern pool at the door at dusk
   const side = (z) => Math.sign(streetX(z) - streamX(z)) || 1;
-  const CURTAINS = [C.indigo, '#6a3a5a', '#3a5a4a', '#7a3a2a', C.indigo, '#4a4a6a', '#6a5a2a', C.indigo, '#3a5a4a'];
-  const houses = [[-3, 1], [-9.5, 1], [-22, 1], [-29, 1], [-35, 1], [-6, -1], [-12.5, -1], [-26, -1], [-32.5, -1]];
-  houses.forEach(([z, sd], i) => {
-    const dims = { w: 6.2 + (i % 3) * 0.5, d: 4.4, wallH: 4.0 + (i % 2) * 0.4, roofH: 2.0 };
-    const x = streetX(z) + sd * 7.0 * side(z); if (!free(x, z, 1.5)) return;
-    const node = boxFold({ ...dims, overhang: 0.4, paper: H.paper, seed: 71 + i * 7, paints: { front: machiyaFront(CURTAINS[i]), gable: machiyaGable, roof: kawara }, print: H.cardOpts(x, z) });
-    const h = popup(null, null, { node, height: dims.wallH + dims.roofH, x, z, yaw: (rnd() - 0.5) * 0.25, solid: 3.4 });
-    H.glowing(h.group); H.lamp(x, 2.4, z + 2.8, 1, 10); mark(x, z, 4.6);
-  });
-  { const z = -16, x = streetX(z) + 7.5 * side(z); if (free(x, z, 1)) {
-    const node = boxFold({ w: 5.0, d: 4.0, wallH: 5.2, roofH: 1.9, overhang: 0.3, paper: H.paper, seed: 131, paints: { front: kuraFront, gable: plain('#efe8d8', 0.5), roof: kawara }, print: H.cardOpts(x, z) });
-    popup(null, null, { node, height: 5.8, x, z, yaw: 0.2, solid: 3 }); mark(x, z, 3.8); } }
+  // the houses, from the plan: each kind its own fold-up box; a wall along each side of the footprint for the walk
+  // (a round solid would leave the corners walkable), a lamp pool at the door at dusk
+  for (const q of PLAN) {
+    const spec = q.kind === 'kura' ? { dims: KURA.dims, paints: { front: kuraFront, gable: plain('#efe8d8', 0.5), roof: kawara } } : HOUSE[q.kind](q.i);
+    const node = boxFold({ ...spec.dims, overhang: 0.4, paper: H.paper, seed: 71 + q.i * 7, paints: spec.paints, print: H.cardOpts(q.x, q.z) });
+    const h = popup(null, null, { node, height: spec.dims.wallH + spec.dims.roofH, x: q.x, z: q.z, yaw: q.yaw, level: true });
+    H.glowing(h.group); H.lamp(q.x + Math.sin(q.yaw) * 2.6, 2.4, q.z + Math.cos(q.yaw) * 2.6, 1, 10);
+    const ca = Math.cos(q.yaw), sa = Math.sin(q.yaw), P0 = (u, v) => [q.x + u * ca + v * sa, q.z - u * sa + v * ca];
+    const c = [P0(-q.w / 2, 0), P0(q.w / 2, 0), P0(q.w / 2, -q.d), P0(-q.w / 2, -q.d)];
+    for (let k = 0; k < 4; k++) walk.wall(...c[k], ...c[(k + 1) % 4], { r: 0.45, name: q.kind });
+    // a hedge or a bamboo fence beside the house, on the side away from the street, where the ground is clear
+    { const u = q.side > 0 ? q.w / 2 + 1.4 : -q.w / 2 - 1.4, [hx, hz] = P0(u, -q.d * 0.45);
+      if (nearLine(streetX, hx, hz) > 3.2 && nearLine(streamX, hx, hz) > 3.6 && q.kind !== 'minka') { popup(...K[q.i % 2 ? 'hedge' : 'fence'](), { x: hx, z: hz, yaw: q.yaw + Math.PI / 2 * 0.85 * (q.side > 0 ? -1 : 1), sway: 0.2 }); walk.solid(hx, hz, 1.0); } }
+    mark(q.cx, q.cz, Math.max(q.w, q.d) / 2 + 1.2);
+  }
   // the shrine: torii, a pair of stone lanterns, a small hall behind
   popup(...K.torii(), { x: SHRINE.x - 2.6, z: SHRINE.z + 1.4, yaw: -0.35, scale: 1.05 }); mark(SHRINE.x - 2.6, SHRINE.z + 1.4, 3.4);
   for (const dx of [-1.6, 1.6]) { const x = SHRINE.x + dx, z = SHRINE.z - 0.6; H.glowing(popup(...K.toro(), { x, z, cross: true }).group); H.lamp(x, 2, z, 0.6, 7); mark(x, z, 1.2); }

@@ -7,6 +7,8 @@
 // dusk as the day goes on, and plays one of three endings. Movement keys are held back while a card is open.
 // Test hook: window.__story (state, talk(id), advance(), choose(n), skip()).
 
+import { PORTRAITS } from './portraits.js';
+
 const SCRIPT = {
   intro: {
     title: 'The Sword Ban',
@@ -72,6 +74,9 @@ const SCRIPT = {
 const NAMES = { mori: 'Constable Mori', okiku: 'Okiku', genzo: 'Genzō', taro: 'Taro', priest: 'the priest' };
 const VILLAGE = ['okiku', 'genzo', 'taro'];
 const MOVE = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
+// who speaks: their portrait and the pitch of their typing voice (Hz)
+const SPEAKERS = { Hayato: ['hayato', 150], 'Constable Mori': ['mori', 130], Okiku: ['okiku', 320], 'Genzō': ['genzo', 112], Taro: ['taro', 520], Priest: ['priest', 200] };
+const MUSIC = new URL('./audio/midnight-reflection.mp3', import.meta.url).href;
 
 export function createStory(H, world) {
   const Q = new URLSearchParams(location.search);
@@ -80,15 +85,34 @@ export function createStory(H, world) {
   const el = (tag, cls, parent = document.body, html = '') => { const e = document.createElement(tag); if (cls) e.className = cls; e.innerHTML = html; parent.appendChild(e); return e; };
   const tasks = el('div', 'story-tasks');
   const prompt = el('div', 'story-prompt'); prompt.hidden = true;
+  // the dialogue box: a portrait on the left, the speaker's name, text that types itself out with a blip per letter
   const dialog = el('div', 'story-dialog'); dialog.hidden = true;
-  const who = el('div', 'story-who', dialog), text = el('p', 'story-text', dialog), choices = el('div', 'story-choices', dialog), next = el('div', 'story-next', dialog, 'Space ▸');
+  const portrait = el('div', 'story-portrait', dialog), body = el('div', 'story-body', dialog);
+  const who = el('div', 'story-who', body), text = el('p', 'story-text', body), choices = el('div', 'story-choices', body), next = el('div', 'story-next', body, '▼');
+  // ---- sound: the soundtrack (from the first tap or key) and the typing blips -----------------------------------------
+  let muted = false; try { muted = localStorage.getItem('paper-samurai-muted') === '1'; } catch { /* storage blocked */ }
+  const music = new Audio(MUSIC); music.loop = true; music.volume = 0.5; music.preload = 'auto';
+  const muteBtn = el('button', 'story-mute', document.body); muteBtn.type = 'button';
+  const showMute = () => { muteBtn.textContent = muted ? '♪ off' : '♪ on'; muteBtn.setAttribute('aria-label', muted ? 'Turn music and sound on' : 'Turn music and sound off'); };
+  showMute();
+  const startMusic = () => { if (!muted && music.paused) music.play().catch(() => { /* the browser wants a gesture first */ }); };
+  muteBtn.addEventListener('click', (e) => { e.stopPropagation(); muted = !muted; try { localStorage.setItem('paper-samurai-muted', muted ? '1' : '0'); } catch { /* storage blocked */ }
+    if (muted) music.pause(); else startMusic(); showMute(); muteBtn.blur(); });
+  let actx = null;
+  const blip = (hz) => {
+    if (muted) return;
+    try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === 'suspended') actx.resume(); } catch { return; }
+    const t = actx.currentTime, o = actx.createOscillator(), g = actx.createGain();
+    o.type = 'square'; o.frequency.value = hz * (0.94 + Math.random() * 0.12);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.045, t + 0.005); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.05);
+    o.connect(g).connect(actx.destination); o.start(t); o.stop(t + 0.06);
+  };
   const card = el('div', 'story-card');
   // touch screens: a thumb pad that steers the hero (the harness's own scripted stick) and one action button
   const touch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
   if (touch) document.body.classList.add('story-touch');
   const pad = el('div', 'story-pad'), knob = el('div', 'story-knob', pad), actBtn = el('button', 'story-act', document.body, 'Talk');
   pad.hidden = actBtn.hidden = !touch; actBtn.type = 'button';
-  if (touch) next.innerHTML = 'Tap \u25b8';
   card.addEventListener('click', (e) => { if (state.phase === 'intro') act(); else if (state.phase === 'ending' && e.target.closest('button')) location.reload(); });
   dialog.addEventListener('click', (e) => { if (state.phase === 'dialog' && !e.target.closest('button')) act(); });
   actBtn.addEventListener('click', () => act());
@@ -120,7 +144,8 @@ export function createStory(H, world) {
   addEventListener('keydown', (e) => {
     if (busy() && MOVE.includes(e.code)) { e.stopImmediatePropagation(); e.preventDefault(); }
     if (e.repeat) return;
-    if (e.code === 'Space' || e.code === 'Enter' || e.code === 'KeyE') { e.preventDefault(); act(); }
+    if (state.phase === 'choice' && choices.children.length && /^(ArrowUp|ArrowDown|KeyW|KeyS)$/.test(e.code)) { state.pick = ((state.pick - 1 + (/Up|W/.test(e.code) ? 2 : 1)) % 3) + 1; markPick(); return; }
+    if (e.code === 'Space' || e.code === 'Enter' || e.code === 'KeyE') { e.preventDefault(); if (state.phase === 'choice') { if (typing) typing.finish(); else if (choices.children.length) choose(state.pick); } else act(); }
     else if (state.phase === 'choice' && /^Digit[1-3]$/.test(e.code)) choose(Number(e.code.slice(5)));
     else if (state.phase === 'ending' && e.code === 'KeyR') location.reload();
   }, true);
@@ -128,10 +153,22 @@ export function createStory(H, world) {
   // ---- talking ---------------------------------------------------------------------------------------------------
   let near = null;
   function say(id, lines) { state.phase = 'dialog'; state.who = id; state.lines = lines; state.line = 0; release(); padEnd(); prompt.hidden = true; showLine(); }
+  // the typewriter: a letter every 30 ms, a pause after punctuation, a blip every other letter in the speaker's voice;
+  // Space or a tap shows the rest of the line at once
+  let typing = null;
+  const setSpeaker = (name) => { const [pid] = SPEAKERS[name] || ['hayato']; portrait.innerHTML = PORTRAITS[pid]; who.textContent = name; who.className = 'story-who' + (name === 'Hayato' ? ' hero' : ''); };
+  function type(line, hz, done) {
+    clearTimeout(typing?.timer); const full = '* ' + line; let i = 2;
+    text.textContent = '* '; next.hidden = true;
+    const finish = () => { clearTimeout(typing?.timer); typing = null; text.textContent = full; done?.(); };
+    const tick = () => { if (i >= full.length) return finish(); const c = full[i++]; text.textContent = full.slice(0, i);
+      if (c !== ' ' && i % 2 === 0) blip(hz); typing.timer = setTimeout(tick, /[.,!?…]/.test(c) ? 180 : 30); };
+    typing = { finish, timer: setTimeout(tick, 30) };
+  }
   function showLine() {
     const [name, line] = state.lines[state.line];
-    who.textContent = name; who.className = 'story-who' + (name === 'Hayato' ? ' hero' : '');
-    text.textContent = line; choices.innerHTML = ''; next.hidden = false; dialog.hidden = false;
+    setSpeaker(name); choices.innerHTML = ''; dialog.hidden = false;
+    type(line, (SPEAKERS[name] || [0, 160])[1], () => { next.hidden = false; });
   }
   function talk(id) {
     const first = !state.talked[id];
@@ -146,15 +183,17 @@ export function createStory(H, world) {
     if (state.line < state.lines.length - 1) { state.line++; showLine(); return; }
     const id = state.who;
     if (id === 'priest' && state.lines === SCRIPT.priest) {           // the choice
-      state.phase = 'choice'; next.hidden = true; text.textContent = 'What will you do with your father’s sword?';
-      who.textContent = 'Hayato'; who.className = 'story-who hero';
-      choices.innerHTML = SCRIPT.choices.map(([label], i) => `<button type="button" data-n="${i + 1}"><b>${i + 1}</b> ${esc(label)}</button>`).join('');
+      state.phase = 'choice'; next.hidden = true; setSpeaker('Hayato'); state.pick = 1;
+      type('What will you do with your father’s sword?', SPEAKERS.Hayato[1], () => {
+        choices.innerHTML = SCRIPT.choices.map(([label], i) => `<button type="button" data-n="${i + 1}"><span class="story-cursor">▶</span> ${esc(label)}</button>`).join('');
+        markPick(); });
       return;
     }
     if (SCRIPT[id] === state.lines) { state.talked[id] = true; state.light = Math.min(1.6, 0.4 * Object.keys(state.talked).length); }
     dialog.hidden = true; state.phase = 'play'; renderTasks();
   }
   choices.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) choose(Number(b.dataset.n)); });
+  function markPick() { [...choices.children].forEach((b, i) => b.classList.toggle('picked', i + 1 === state.pick)); }
   function choose(n) {
     if (state.phase !== 'choice') return;
     const [, key] = SCRIPT.choices[n - 1], end = SCRIPT.endings[key];
@@ -170,8 +209,8 @@ export function createStory(H, world) {
     setTimeout(() => showCard(`<p class="story-kicker">Ending</p><h1>${esc(end.title)}</h1>${end.text.map((t) => `<p>${esc(t)}</p>`).join('')}<p class="story-controls"><button type="button" class="story-again">Play again</button>${touch ? '' : ' or press R'}</p>`), 1800);
   }
   function act() {
-    if (state.phase === 'intro') { card.hidden = true; state.phase = 'play'; renderTasks(); return; }
-    if (state.phase === 'dialog') return advance();
+    if (state.phase === 'intro') { card.hidden = true; state.phase = 'play'; renderTasks(); startMusic(); return; }
+    if (state.phase === 'dialog') { if (typing) return typing.finish(); return advance(); }
     if (state.phase === 'play' && near) talk(near);
   }
 

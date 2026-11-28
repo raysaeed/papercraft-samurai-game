@@ -18,8 +18,8 @@ python3 -m http.server 8000 --bind 127.0.0.1
 Then open http://localhost:8000/game/ in Chrome, Safari or Firefox.
 
 - Arrow keys or WASD: walk
-- Space (or Enter): talk, next line
-- 1 / 2 / 3: choose, at the shrine
+- Space (or Enter): talk; finish the line; next line
+- Arrow keys up / down then Space, or 1 / 2 / 3: choose, at the shrine
 - R: play again, after an ending
 
 It needs WebGL (any recent computer) and loads three.js from the jsdelivr CDN.
@@ -29,6 +29,8 @@ It needs WebGL (any recent computer) and loads three.js from the jsdelivr CDN.
 - `scene.js`: the village (ground, houses, shrine, bridge, trees, people) and the samurai model
 - `story.js`: the story (dialogue, tasks, the light through the afternoon, the endings)
 - `harness.js`: the papercraft 3D harness, copied unchanged from the skill's template
-- `index.html`: the page and the paper styling of the dialogue cards
+- `portraits.js`: the characters' anime-style portraits for the dialogue box (SVG)
+- `audio/midnight-reflection.mp3`: the soundtrack
+- `index.html`: the page and the styling of the cards and the dialogue box
 
 URL switches for testing: `?skipintro`, `?mood=dusk|night`, `?still` (fixed camera).
