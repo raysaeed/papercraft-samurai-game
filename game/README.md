@@ -28,7 +28,7 @@ It needs WebGL (any recent computer) and loads three.js from the jsdelivr CDN.
 
 - `scene.js`: the village (ground, houses, shrine, bridge, trees, people) and the samurai model
 - `story.js`: the story (dialogue, tasks, the light through the afternoon, the endings)
-- `harness.js`: the papercraft 3D harness, copied unchanged from the skill's template
+- `harness.js`: the papercraft 3D harness from the skill's template, with two options added (`clickFolds`, `walkSpeed`)
 - `portraits.js`: the characters' anime-style portraits for the dialogue box (SVG)
 - `audio/midnight-reflection.mp3`: the soundtrack
 - `index.html`: the page and the styling of the cards and the dialogue box
